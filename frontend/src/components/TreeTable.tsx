@@ -82,7 +82,6 @@ export type TreeTableProps = {
   // row receives the signal so its label Cell enters edit mode + focuses.
   editingNode?: string | null;
   editSignal?: number;
-  // Rendered under the header row when the sheet has no nodes.
   emptyState?: ReactNode;
   // Nodes the Item column width is measured from. The Proposed preview passes
   // the LIVE nodes here so both modes share one geometry.

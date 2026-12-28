@@ -4976,7 +4976,7 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
 }
 
 /* ================================================================ sheet page ==
-   Redesign phase 1: one 52px app bar + one 48px toolbar above a full-bleed
+   One 52px app bar + one 48px toolbar above a full-bleed
    grid. Column widths come from the colgroup (lib/layout), never from content,
    so Live and Proposed share one geometry. */
 .arbor-app.arbor-sheet-page {
@@ -4987,7 +4987,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   background: var(--surface);
 }
 
-/* ---- app bar ---- */
 .arbor-appbar {
   height: 52px;
   display: flex;
@@ -5124,7 +5123,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   align-items: center;
   gap: 2px;
 }
-/* Quiet icon+label buttons (Watch, Inbox, ⋯, My roles). */
 .arbor-app .arbor-ibtn,
 .arbor-appbar .arbor-subscription button,
 .arbor-appbar .arbor-role-request > summary {
@@ -5191,7 +5189,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   box-shadow: 0 0 0 2px var(--surface);
 }
 
-/* ⋯ menu */
 .arbor-more {
   position: relative;
 }
@@ -5261,7 +5258,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   border: 1px solid var(--amber-border);
 }
 
-/* Impersonation: a full-width strip above the app bar. */
 .arbor-sheet-page > .arbor-impersonation {
   display: flex;
 }
@@ -5307,7 +5303,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   align-self: flex-end;
 }
 
-/* ---- toolbar ---- */
 .arbor-sheet-toolbar {
   height: 48px;
   display: flex;
@@ -5363,7 +5358,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
 .arbor-sheet-toolbar .arbor-view-mode button[data-testid="view-mode-proposed"][aria-pressed="true"] {
   color: var(--amber);
 }
-/* View / Saved views triggers */
 .arbor-sheet-toolbar .arbor-view-disclosure > summary {
   list-style: none;
 }
@@ -5399,7 +5393,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-modal);
 }
-/* Primary action (Add node, Add the first row). */
 .arbor-app .arbor-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -5417,7 +5410,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   padding: 0 12px;
   height: 32px;
 }
-/* Proposed: same toolbar, amber, with what you are looking at + a way back. */
 .arbor-sheet-toolbar.is-preview {
   background: #fff8eb;
 }
@@ -5433,7 +5425,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   margin: 8px 16px 0;
 }
 
-/* ---- grid ---- */
 .arbor-sheet-page .arbor-body {
   display: block;
 }
@@ -5524,7 +5515,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   content: "";
 }
 
-/* ---- empty sheet ---- */
 .arbor-sheet-page .arbor-empty {
   padding: 32px 24px 40px 46px;
   text-align: left;
@@ -5553,7 +5543,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   gap: 8px;
 }
 
-/* ---- governance (stays under the grid this phase) ---- */
 .arbor-sheet-page .arbor-governance {
   margin: 16px;
 }
@@ -5641,7 +5630,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
 .arbor-sheet-page .arbor-tree .arbor-cell.is-proposed {
   background: #fff3da;
 }
-/* Live select-split: a single compact row that fits the 26px cell box. */
 .arbor-sheet-page .arbor-tree .arbor-split {
   flex-wrap: nowrap;
   padding: 2px;

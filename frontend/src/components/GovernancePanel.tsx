@@ -143,7 +143,6 @@ export function GovernancePanel({
             }}
           >
             {t.label}
-            {/* Zero counts are hidden; only tabs with something show a badge. */}
             {t.count > 0 && (
               <span className="arbor-count">{"badge" in t ? t.badge : t.count}</span>
             )}

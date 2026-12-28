@@ -56,7 +56,6 @@ describe("App — process dashboard badge", () => {
     render(<App client={client} sheetName="S" />);
 
     const badge = await screen.findByTestId("process-badge");
-    // Labelled, not bare numbers.
     expect(within(badge).getByTestId("process-badge-pending")).toHaveTextContent(/^5 pending$/);
     expect(within(badge).getByTestId("process-badge-breached")).toHaveTextContent(/^3 out of SLA$/);
     // Breach present -> emphasized.

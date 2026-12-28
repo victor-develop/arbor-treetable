@@ -11,7 +11,6 @@ export type MoreMenuItem = {
   section: string;
   testId: string;
   onSelect: () => void;
-  // Count shown beside the label (hidden when 0).
   badge?: number;
   title?: string;
 };
