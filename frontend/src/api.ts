@@ -94,6 +94,8 @@ export type PendingMark = {
 export type Snapshot = {
   sheet: {
     name: string;
+    // Display title; "" (or absent on older servers) when the sheet has none.
+    title?: string;
     structural_owner: string;
     settings: Record<string, unknown>;
   };

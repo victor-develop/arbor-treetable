@@ -5,7 +5,7 @@
 // column. The sidebar stays MOUNTED (the popup is CSS-hidden when closed) so the
 // transcript survives close/reopen.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AgentFrame, ArborClient } from "../api";
 import { AgentSidebar } from "./AgentSidebar";
 
@@ -15,6 +15,7 @@ export function AgentDock({
   onCrChip,
   onActionObserved,
   onSheetCreated,
+  openSignal,
 }: {
   client: ArborClient;
   // A string sheet → sheet-scoped session (App); null → workspace session
@@ -23,10 +24,15 @@ export function AgentDock({
   onCrChip?: (changeRequest: string) => void;
   onActionObserved?: (frame: Extract<AgentFrame, { type: "observation" }>) => void;
   onSheetCreated?: (sheet: string) => void;
+  // Bumped by the host to open the popup (e.g. the empty sheet's agent hint).
+  openSignal?: number;
 }): JSX.Element {
   // open toggles the popup; the sidebar stays MOUNTED (CSS-hidden) so the
   // transcript survives close/reopen. Same pattern on desktop and mobile.
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (openSignal) setOpen(true);
+  }, [openSignal]);
 
   return (
     <div className={`arbor-agent-dock${open ? " is-open" : ""}`} data-testid="agent-dock">

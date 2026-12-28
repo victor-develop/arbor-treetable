@@ -24,3 +24,12 @@ describe("ViewModeToggle", () => {
     expect(onChange).toHaveBeenCalledWith("live");
   });
 });
+
+describe("ViewModeToggle — pending count", () => {
+  it("labels Proposed with the pending count, and hides it at 0", () => {
+    const { rerender } = render(<ViewModeToggle mode="live" onChange={() => {}} pendingCount={3} />);
+    expect(screen.getByTestId("view-mode-pending")).toHaveTextContent("3");
+    rerender(<ViewModeToggle mode="live" onChange={() => {}} pendingCount={0} />);
+    expect(screen.queryByTestId("view-mode-pending")).toBeNull();
+  });
+});

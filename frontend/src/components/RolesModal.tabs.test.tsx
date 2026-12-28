@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { loginAs, mockClient } from "../test/fixture";
 import type { ArborClient, RoleView, UserRow } from "../api";
+import { findMoreItem } from "../test/moreMenu";
 
 const ROLES: RoleView[] = [
   { role: "pm", label: "PM", applicable: true, active: true, viewer_holds: false, viewer_has_open_application: false },
@@ -47,7 +48,7 @@ function adminClient() {
 
 async function openModal() {
   await screen.findByTestId("tree-table");
-  fireEvent.click(await screen.findByTestId("roles-admin-button"));
+  fireEvent.click(await findMoreItem("roles-admin-button"));
   return screen.findByTestId("roles-modal");
 }
 

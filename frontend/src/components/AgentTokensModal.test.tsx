@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { loginAs, mockClient } from "../test/fixture";
 import type { AgentTokenMinted, AgentTokenView, ArborClient } from "../api";
+import { findMoreItem } from "../test/moreMenu";
 
 const EXISTING: AgentTokenView[] = [
   {
@@ -83,7 +84,7 @@ function tokenClient(opts?: { rejectIssue?: string; rejectList?: string }) {
 
 // Open the modal from the sheet header button. Returns once the list has loaded.
 async function openTokens() {
-  fireEvent.click(await screen.findByTestId("agent-tokens-button"));
+  fireEvent.click(await findMoreItem("agent-tokens-button"));
   await screen.findByTestId("agent-token-list");
 }
 
@@ -278,7 +279,7 @@ describe("AgentTokensModal — the viewer's own agent credentials", () => {
     const { client } = tokenClient({ rejectList: "Not permitted (401)" });
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    fireEvent.click(await screen.findByTestId("agent-tokens-button"));
+    fireEvent.click(await findMoreItem("agent-tokens-button"));
 
     const err = await screen.findByTestId("agent-token-error");
     expect(err).toHaveTextContent("Not permitted (401)");
