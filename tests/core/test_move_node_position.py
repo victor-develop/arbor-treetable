@@ -3,8 +3,7 @@
 Drag-to-reorder in the grid sends moveNode with an ``after`` anchor; the order
 has to come back from the server (lft order and ``idx``), not just from the
 client. Runs against the in-memory oracle AND (re-collected by
-tests/standalone/sqlcore) against the SQL repository, whose sibling order was
-previously insertion-only and silently ignored ``after``.
+tests/standalone/sqlcore) against the SQL repository.
 """
 
 from __future__ import annotations
