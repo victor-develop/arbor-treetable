@@ -289,6 +289,13 @@ class CollabRepoMixin:
         row.deleted_at = utcnow()
         self.session.flush()
 
+    def _column_spellings(self, sheet: str, column: str) -> list[str]:
+        try:
+            col = self.get_column(sheet, column)
+        except KeyError:
+            return [column]
+        return list({column, col.name, col.field})
+
     def list_comments(self, sheet: str, node: str, column: str) -> list[CommentRowView]:
         """Non-capability read peer of the ``list_cell_comments`` shim: the thread
         for a cell, oldest-first, EXCLUDING soft-deleted tombstones."""
@@ -297,7 +304,7 @@ class CollabRepoMixin:
             .where(
                 CellComment.sheet == sheet,
                 CellComment.node == node,
-                CellComment.column == column,
+                CellComment.column.in_(self._column_spellings(sheet, column)),
                 CellComment.deleted.is_(False),
             )
             .order_by(CellComment.creation, CellComment.name)

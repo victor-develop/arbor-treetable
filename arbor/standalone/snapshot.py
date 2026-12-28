@@ -47,8 +47,10 @@ def _pending_cell_marks(
     ``visible_col_names`` (already read-ACL-filtered) are marked, so a pending
     marker can never reveal a column the viewer may not read."""
     marks: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    id_by_field = _column_ids_by_field(repo, sheet)
 
     def _add(node: Any, column: Any, value: Any, cr_name: str, requester: Any) -> None:
+        column = id_by_field.get(column, column)
         if not node or not column or column not in visible_col_names:
             return
         marks.setdefault((node, column), []).append(
@@ -74,8 +76,18 @@ def _pending_cell_marks(
     return marks
 
 
+def _column_ids_by_field(repo: SQLRepository, sheet: str) -> dict[str, str]:
+    """Field key -> column id. Older Change Requests and comments may name
+    their column by field key; markers key on the id."""
+    return {c.field: c.name for c in repo.list_columns(sheet)}
+
+
 def _cell_comment_marks(
-    session: Session, sheet: str, visible_col_names: set[str], node_names: set[str]
+    session: Session,
+    sheet: str,
+    visible_col_names: set[str],
+    node_names: set[str],
+    id_by_field: dict[str, str] | None = None,
 ) -> dict[tuple[str, str], dict[str, int]]:
     """``{(node, column): {open, resolved, unresolved}}`` — the per-cell comment
     summary the grid renders a glyph off (Area 2).
@@ -93,6 +105,7 @@ def _cell_comment_marks(
         )
     ).all()
     for node, column, resolved in rows:
+        column = (id_by_field or {}).get(column, column)
         if column not in visible_col_names or node not in node_names:
             continue
         summary = marks.setdefault((node, column), {"open": 0, "resolved": 0, "unresolved": 0})
@@ -193,7 +206,9 @@ def build_sheet_snapshot(
             versions[key] = int(version)
 
     pending = _pending_cell_marks(session, repo, sheet, visible_col_names)
-    comments = _cell_comment_marks(session, sheet, visible_col_names, node_names)
+    comments = _cell_comment_marks(
+        session, sheet, visible_col_names, node_names, _column_ids_by_field(repo, sheet)
+    )
 
     acl_hints = _acl_hints(session, repo, actor, sheet, columns, nodes)
     # Boolean-only "your column list is not the whole schema" hint (see

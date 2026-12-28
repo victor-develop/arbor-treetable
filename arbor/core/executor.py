@@ -127,6 +127,8 @@ def execute_action(
     if validate:
         validate_schema(params, cap.params_schema)  # 2. validate params
 
+    params = _canonical_column(params, repo)
+
     if cap.resolve_params is not None:
         # 2b. resolve reference params against the repo (addColumn.after today).
         # BEFORE the branch below on purpose: whatever the handler would refuse
@@ -158,6 +160,26 @@ def execute_action(
 
     # 4b. NOT AUTHORIZED (or owner-self policy) → create a Change Request.
     return _suggest(cap, params, actor, repo, sink, authority)
+
+
+def _canonical_column(params: dict[str, Any], repo: Repository) -> dict[str, Any]:
+    """Rewrite a ``column`` given as a field key to the column id.
+
+    Capabilities accept either spelling, but Change Requests, comments and the
+    readers that match them (inbox read-ACL filter, pending and comment marks)
+    key on the id; storing a field key made those records invisible. An
+    unknown column is left as given so the handler reports it as before
+    (adapters raise different not-found types, hence the broad except; the
+    handler hits the same lookup and surfaces any real failure).
+    """
+    sheet, column = params.get("sheet"), params.get("column")
+    if not isinstance(sheet, str) or not isinstance(column, str) or not column:
+        return params
+    try:
+        resolved = repo.get_column(sheet, column).name
+    except Exception:
+        return params
+    return params if resolved == column else dict(params, column=resolved)
 
 
 def _resolve_sheet(params: dict, repo: Repository) -> str | None:
