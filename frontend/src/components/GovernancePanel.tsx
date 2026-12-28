@@ -29,6 +29,9 @@ export function GovernancePanel({
   notifications,
   delegations,
   activity,
+  embedded = false,
+  selectTab,
+  selectSignal,
 }: {
   changeRequestCount: number;
   notificationCount: number;
@@ -47,6 +50,13 @@ export function GovernancePanel({
   // Activity tab body: the change-history timeline. Always provided by the host
   // (an always-mounted slot keeps the panel reachable), or null to hide the tab.
   activity: ReactNode;
+  // Inside the side panel's Requests tab: never collapse to the quiet line or
+  // the compact strip — the panel itself is the "open" gesture.
+  embedded?: boolean;
+  // Host-driven tab switch (e.g. a cell's pending dot focusing a CR): each new
+  // `selectSignal` jumps to `selectTab` and counts as a user pick.
+  selectTab?: GovernanceTabKey;
+  selectSignal?: number;
 }): JSX.Element {
   // Fixed order; CR first so it wins ties on default selection. Activity is LAST —
   // history sits after every actionable queue and never wins default focus.
@@ -97,6 +107,12 @@ export function GovernancePanel({
       setActive(defaultKey);
     }
   }, [defaultKey]);
+  useEffect(() => {
+    if (selectSignal && selectTab) {
+      userPicked.current = true;
+      setActive(selectTab);
+    }
+  }, [selectSignal, selectTab]);
 
   // Collapse to the quiet line only when there is genuinely nothing to act on AND
   // no always-on slot to reach. A provided activity slot keeps the panel reachable
@@ -104,6 +120,7 @@ export function GovernancePanel({
   // count — it is history, not a queue — so it never forces a phantom "pending"
   // state, it only blocks the collapse.
   const allZero =
+    !embedded &&
     changeRequestCount === 0 &&
     notificationCount === 0 &&
     delegationCount === 0 &&
@@ -114,11 +131,13 @@ export function GovernancePanel({
   const [expanded, setExpanded] = useState(false);
   const quiet =
     !allZero && changeRequestCount === 0 && notificationCount === 0 && delegationCount === 0;
-  const compact = quiet && !expanded;
+  const compact = !embedded && quiet && !expanded;
 
   return (
     <section
-      className={`arbor-governance${allZero ? " is-collapsed" : ""}${compact ? " is-compact" : ""}`}
+      className={`arbor-governance${allZero ? " is-collapsed" : ""}${compact ? " is-compact" : ""}${
+        embedded ? " is-embedded" : ""
+      }`}
       data-testid="governance-panel"
       data-active-tab={active}
       data-collapsed={allZero}

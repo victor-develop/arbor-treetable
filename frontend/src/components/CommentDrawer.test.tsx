@@ -266,3 +266,30 @@ describe("CommentDrawer — stacking below the agent dock", () => {
     expect(screen.getByTestId("comment-drawer")).toHaveClass("arbor-comment-drawer");
   });
 });
+
+describe("CommentDrawer — embedded in the side panel", () => {
+  it("flows in the panel: no dialog role, no own close button, names the row › column", () => {
+    render(
+      <CommentDrawer
+        embedded
+        open
+        cell={{ ...cell, nodeLabel: "Checkout" }}
+        comments={[]}
+        onClose={() => {}}
+        onPost={() => {}}
+      />,
+    );
+    const drawer = screen.getByTestId("comment-drawer");
+    expect(drawer).not.toHaveAttribute("role");
+    expect(drawer).toHaveClass("is-embedded");
+    expect(screen.queryByTestId("comment-drawer-close")).toBeNull();
+    expect(drawer).toHaveTextContent("On Checkout › Budget");
+  });
+
+  it("leaves Escape to the panel", () => {
+    const onClose = vi.fn();
+    render(<CommentDrawer embedded open cell={cell} comments={[]} onClose={onClose} onPost={() => {}} />);
+    fireEvent.keyDown(screen.getByTestId("comment-drawer"), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

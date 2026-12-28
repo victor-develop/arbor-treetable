@@ -8,7 +8,7 @@ import type { CellCommentSummary, Snapshot, SnapshotColumn, SnapshotNode } from 
 import type { DropPosition, TreeRow as Row } from "../lib/tree";
 import { Cell } from "./cells/Cell";
 import { CornerDownRightIcon, GripVerticalIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
-import { INDENT } from "../lib/layout";
+import { INDENT, isSuggestOnly } from "../lib/layout";
 
 export function TreeRow({
   row,
@@ -21,6 +21,8 @@ export function TreeRow({
   draftCell,
   commentSummary,
   onOpenComments,
+  onOpenPending,
+  columnWidths,
   pendingMove,
   onToggle,
   onCommitCell,
@@ -51,6 +53,10 @@ export function TreeRow({
   // Per-cell comment summary + drawer opener, threaded down to each Cell glyph.
   commentSummary?: (node: string, column: string) => CellCommentSummary | undefined;
   onOpenComments?: (node: string, column: string) => void;
+  // Review the pending change request(s) on a cell (the amber dot).
+  onOpenPending?: (node: string, column: string) => void;
+  // Rendered width of each data column (same order as the data columns).
+  columnWidths?: number[];
   // Proposed-view READ-ONLY preview: hide the drag handle + the per-row action
   // cluster, and render Cells static. Chevron expand/collapse still works.
   preview?: boolean;
@@ -208,6 +214,9 @@ export function TreeRow({
               onOpenComments={
                 onOpenComments ? () => onOpenComments(node.name, labelCol.name) : undefined
               }
+              onOpenPending={
+                onOpenPending ? () => onOpenPending(node.name, labelCol.name) : undefined
+              }
               onCommit={(v) => onCommitCell(node, labelCol, v)}
             />
           </span>
@@ -314,13 +323,22 @@ export function TreeRow({
           // quiet placeholder instead of an empty toggle so the column stays calm
           // and the parent-vs-leaf hierarchy reads clearly.
           const placeholder = hasChildren && isSplit && empty;
+          const isPending = !preview && pendingCell(node.name, c.name);
+          const isDraft = !preview && !!draftCell?.(node.name, c.name);
+          const suggestOnly = !preview && !placeholder && isSuggestOnly(c);
+          const tdClass = [
+            "arbor-data-cell",
+            c.type === "number" ? "is-numeric" : "",
+            isPending ? "is-pending" : "",
+            isDraft ? "is-draft" : "",
+            suggestOnly ? "is-suggest" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
           return (
             <Fragment key={c.name}>
             {ghostPadIndex === i && <td className="arbor-ghost-cell" />}
-            <td
-              className={`arbor-data-cell${c.type === "number" ? " is-numeric" : ""}`}
-              data-column={c.name}
-            >
+            <td className={tdClass} data-column={c.name}>
               {placeholder ? (
                 <span className="arbor-cell-empty" aria-hidden />
               ) : (
@@ -337,6 +355,8 @@ export function TreeRow({
                   onOpenComments={
                     onOpenComments ? () => onOpenComments(node.name, c.name) : undefined
                   }
+                  onOpenPending={onOpenPending ? () => onOpenPending(node.name, c.name) : undefined}
+                  width={columnWidths?.[i]}
                   onCommit={(val) => onCommitCell(node, c, val)}
                 />
               )}

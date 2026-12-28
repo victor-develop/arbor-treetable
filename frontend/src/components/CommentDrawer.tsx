@@ -17,7 +17,7 @@ import { TrashIcon } from "./icons";
 
 // The (node, column) the drawer is opened for, plus the readable column label
 // (resolved by the host from the snapshot) for the header.
-export type CommentCell = { node: string; column: string; label: string };
+export type CommentCell = { node: string; column: string; label: string; nodeLabel?: string };
 
 export function CommentDrawer({
   open,
@@ -30,6 +30,7 @@ export function CommentDrawer({
   onReopen,
   onDelete,
   onClose,
+  embedded = false,
 }: {
   open: boolean;
   // The targeted cell; null renders nothing (drawer closed).
@@ -52,6 +53,9 @@ export function CommentDrawer({
   // Delete a comment (by name). Shown only when it carries can_delete.
   onDelete?: (comment: string) => void;
   onClose: () => void;
+  // Rendered inside the side panel's Comments tab: flows in the panel (no fixed
+  // overlay, no dialog role, no own close button) and leaves Escape to the panel.
+  embedded?: boolean;
 }): JSX.Element | null {
   // The composer's target: null = a new root thread; a root name = a reply.
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -83,32 +87,45 @@ export function CommentDrawer({
 
   return (
     <aside
-      className="arbor-comment-drawer"
+      className={`arbor-comment-drawer${embedded ? " is-embedded" : ""}`}
       data-testid="comment-drawer"
-      role="dialog"
-      aria-label={`Comments on ${cell.label}`}
+      role={embedded ? undefined : "dialog"}
+      aria-label={`Comments on ${cell.nodeLabel ? `${cell.nodeLabel} · ` : ""}${cell.label}`}
       data-readonly={readOnly ? "true" : undefined}
       // Escape closes (parity with the modal shell).
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
+      onKeyDown={
+        embedded
+          ? undefined
+          : (e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                onClose();
+              }
+            }
+      }
     >
       <header className="arbor-comment-drawer-head">
         <span className="arbor-comment-drawer-title">
-          Comments · <strong>{cell.label}</strong>
+          {embedded ? "On " : "Comments · "}
+          {cell.nodeLabel && (
+            <>
+              <strong>{cell.nodeLabel}</strong>
+              {" › "}
+            </>
+          )}
+          <strong>{cell.label}</strong>
         </span>
-        <button
-          type="button"
-          className="arbor-comment-drawer-close"
-          data-testid="comment-drawer-close"
-          aria-label="Close comments"
-          onClick={onClose}
-        >
-          ✕
-        </button>
+        {!embedded && (
+          <button
+            type="button"
+            className="arbor-comment-drawer-close"
+            data-testid="comment-drawer-close"
+            aria-label="Close comments"
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        )}
       </header>
 
       <div className="arbor-comment-drawer-body">

@@ -38,6 +38,7 @@ export function ToolbarPopover({
   testId,
   label,
   icon,
+  className,
   open,
   onOpenChange,
   children,
@@ -45,6 +46,7 @@ export function ToolbarPopover({
   testId: string;
   label: ReactNode;
   icon?: ReactNode;
+  className?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
@@ -52,7 +54,12 @@ export function ToolbarPopover({
   const ref = useRef<HTMLDetailsElement | null>(null);
   useDismiss(ref, open, () => onOpenChange(false));
   return (
-    <details className="arbor-view-disclosure" data-testid={testId} open={open} ref={ref}>
+    <details
+      className={`arbor-view-disclosure${className ? ` ${className}` : ""}`}
+      data-testid={testId}
+      open={open}
+      ref={ref}
+    >
       <summary
         className="arbor-tb-btn"
         aria-expanded={open}
