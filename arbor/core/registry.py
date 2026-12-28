@@ -99,7 +99,13 @@ _S_ADD_NODE = {
     "properties": {
         "sheet": {"type": "string"},
         "parent": {"type": ["string", "null"]},
-        "after": {"type": ["string", "null"]},
+        "after": {
+            "type": ["string", "null"],
+            "description": (
+                "Id of a sibling under `parent`; the new node is placed immediately "
+                "after it. Omitted/null appends the node last among its siblings."
+            ),
+        },
         "values": {"type": "object"},
     },
 }
@@ -124,7 +130,14 @@ _S_MOVE_NODE = {
         "sheet": {"type": "string"},
         "node": {"type": "string"},
         "new_parent": {"type": ["string", "null"]},
-        "after": {"type": ["string", "null"]},
+        "after": {
+            "type": ["string", "null"],
+            "description": (
+                "Id of a sibling under `new_parent`; the node is placed immediately "
+                "after it. Omitted/null places it FIRST among its new siblings. An id "
+                "that is not a sibling under `new_parent` places it last."
+            ),
+        },
         # Feature 1 — optional vanished-anchor guard for concurrent moves.
         "expected_revision": {"type": ["string", "null"]},
     },
