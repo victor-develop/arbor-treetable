@@ -4,8 +4,6 @@ import App from "./App";
 import { loginAs, mockClient } from "./test/fixture";
 import type { Outcome } from "./api";
 
-// The sheet-page notice floats over the grid: confirmations fade on their own,
-// errors wait to be dismissed, and a suggestion links to its request.
 
 async function editNotesAsOwner(outcome: Outcome) {
   const { client } = mockClient({ snapshot: loginAs("B"), outcome });
