@@ -10,9 +10,9 @@ Behavioral reference: ``core.testing.InMemoryRepository`` (the executable
 contract) with the frappe adapter's concurrency guards layered on top:
 
 - NestedSet lft/rgt are maintained by the SAME full-sheet DFS rebuild the
-  in-memory double uses, with sibling order = insertion order (``creation``,
-  then ``name`` as the tiebreak) — a moved node keeps its original insertion
-  position among its new siblings, exactly as the dict-ordered double does.
+  in-memory double uses, with sibling order = ``idx``, then insertion order
+  (``creation``, then ``name``) for ties. ``create_node`` / ``move_node``
+  write ``idx`` from their ``after`` anchor (see ``_place_among_siblings``).
 - ``set_value`` bumps the per-cell version counter and enforces the optional
   ``expected_version`` guard (``StaleVersionError`` on mismatch, API-161).
 - ``move_node`` raises ``CycleError`` for self/descendant targets (API-150)
@@ -34,6 +34,11 @@ import sqlalchemy as sa
 from . import models as m
 from .errors import ConflictError, CycleError, NotFoundError, StaleMoveError, StaleVersionError
 from .views import ColumnView, NodeView, SheetView
+
+
+# Sentinel for "no anchor given — append last" (distinct from after=None,
+# which means "first among siblings").
+_APPEND = object()
 
 
 class TreeRepoMixin:
@@ -86,6 +91,7 @@ class TreeRepoMixin:
             parent=row.parent or None,
             lft=int(row.lft or 0),
             rgt=int(row.rgt or 0),
+            idx=int(row.idx or 0),
         )
 
     def _column_view(self, row: m.Column) -> ColumnView:
@@ -107,13 +113,13 @@ class TreeRepoMixin:
     # ---- NestedSet maintenance ----------------------------------------------
     def _rebuild_nested_set(self, sheet: str) -> None:
         """Assign lft/rgt by a DFS over parent links (preorder) — the identical
-        algorithm to ``InMemoryRepository._rebuild_nested_set``, run over the
-        sheet's rows in insertion order (``creation`` asc, ``name`` tiebreak;
-        the SQL analog of the double's dict order). O(sheet) per mutation, same
-        as the double — fine for the standalone lane's sheet sizes (the
-        snapshot layer already guards >500 nodes)."""
+        algorithm to ``InMemoryRepository._rebuild_nested_set``, siblings
+        ordered by ``idx`` then insertion order (``creation`` asc, ``name``
+        tiebreak; the SQL analog of the double's dict order). O(sheet) per
+        mutation, same as the double — fine for the standalone lane's sheet
+        sizes (the snapshot layer already guards >500 nodes)."""
         rows = list(self.session.scalars(sa.select(m.Node).where(m.Node.sheet == sheet)).all())
-        rows.sort(key=lambda n: (n.creation, n.name))
+        rows.sort(key=lambda n: (int(n.idx or 0), n.creation, n.name))
         children: dict[Optional[str], list[m.Node]] = {}
         for n in rows:
             children.setdefault(n.parent or None, []).append(n)
@@ -246,15 +252,46 @@ class TreeRepoMixin:
 
     # ---- Repository protocol: mutators ---------------------------------------
     def create_node(self, sheet: str, parent: Optional[str], after: Optional[str] = None) -> str:
-        """Insert a node and renumber the sheet's NestedSet. ``after`` is
-        accepted for signature parity but does not reorder siblings (the
-        in-memory reference appends new nodes last among siblings; insertion
-        order == ``creation`` order here does the same)."""
+        """Insert a node and renumber the sheet's NestedSet. Without ``after``
+        the node is appended last among its siblings; with a sibling id it
+        lands right after that sibling."""
         name = m.new_id()
-        self.session.add(m.Node(name=name, sheet=sheet, parent=parent or None, creation=m.utcnow()))
+        row = m.Node(name=name, sheet=sheet, parent=parent or None, creation=m.utcnow())
+        self.session.add(row)
         self.session.flush()
+        self._place_among_siblings(row, after if after else _APPEND)
         self._rebuild_nested_set(sheet)
         return name
+
+    def _place_among_siblings(self, row: m.Node, after: Any) -> None:
+        """Rewrite ``idx`` for ``row``'s sibling group (same sheet + parent) so
+        ``row`` sits right after the ``after`` sibling. ``after=None`` puts it
+        first; ``_APPEND`` (or an id that is not a sibling) puts it last. The
+        whole group is renumbered 0..n-1 in its current order, which also
+        normalizes legacy rows that all share idx 0."""
+        parent = row.parent or None
+        siblings = [
+            s
+            for s in self.session.scalars(
+                sa.select(m.Node).where(
+                    m.Node.sheet == row.sheet,
+                    m.Node.parent.is_(None) if parent is None else m.Node.parent == parent,
+                    m.Node.name != row.name,
+                )
+            ).all()
+        ]
+        siblings.sort(key=lambda n: (int(n.idx or 0), n.creation, n.name))
+        names = [s.name for s in siblings]
+        if after is None:
+            pos = 0
+        elif after is not _APPEND and after in names:
+            pos = names.index(after) + 1
+        else:
+            pos = len(siblings)
+        siblings.insert(pos, row)
+        for i, s in enumerate(siblings):
+            s.idx = i
+        self.session.flush()
 
     def set_value(
         self,
@@ -333,6 +370,7 @@ class TreeRepoMixin:
             raise StaleMoveError(f"sibling {after!r} no longer exists; client revision is stale")
         n.parent = new_parent or None
         self.session.flush()
+        self._place_among_siblings(n, after)
         self._rebuild_nested_set(n.sheet)
 
     def delete_node(self, node: str, cascade: bool = True) -> list[str]:
