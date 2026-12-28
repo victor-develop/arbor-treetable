@@ -35,6 +35,7 @@ vi.mock("./components/SheetSettings", () => ({
 // import here for clarity of ordering with the fixtures).
 import App from "./App";
 import { loginAs, mockClient } from "./test/fixture";
+import { findMoreItem } from "./test/moreMenu";
 
 describe("App — ErrorBoundary containment", () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -64,9 +65,9 @@ describe("App — ErrorBoundary containment", () => {
     expect(screen.queryByText("tree")).not.toBeInTheDocument();
 
     // SIBLINGS survive: the header (sheet name) + the toolbar controls still render.
-    expect(screen.getByTestId("sheet-name")).toHaveTextContent("Sheet: S");
+    expect(screen.getByTestId("sheet-name")).toHaveTextContent(/^S$/);
     expect(screen.getByTestId("density-toggle")).toBeInTheDocument();
-    expect(screen.getByTestId("data-disclosure")).toBeInTheDocument();
+    expect(await findMoreItem("data-disclosure")).toBeInTheDocument();
   });
 
   it("sheet-settings crash is caught by its boundary while the grid + header survive", async () => {
@@ -78,7 +79,7 @@ describe("App — ErrorBoundary containment", () => {
     await screen.findByTestId("tree-table");
 
     // Open the Sheet Settings modal — its body throws on render.
-    fireEvent.click(screen.getByTestId("sheet-settings-button"));
+    fireEvent.click(await findMoreItem("sheet-settings-button"));
 
     const fallback = await screen.findByTestId("error-boundary-sheet-settings");
     expect(fallback).toHaveTextContent("This panel hit an error.");
@@ -87,7 +88,7 @@ describe("App — ErrorBoundary containment", () => {
     // SIBLINGS survive: the grid (a sibling of the modal) + the header stayed up
     // instead of the whole app white-screening.
     expect(screen.getByTestId("tree-table")).toBeInTheDocument();
-    expect(screen.getByTestId("sheet-name")).toHaveTextContent("Sheet: S");
+    expect(screen.getByTestId("sheet-name")).toHaveTextContent(/^S$/);
   });
 
   it("no crash → boundaries are transparent (children render as usual)", async () => {

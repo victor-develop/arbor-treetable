@@ -85,12 +85,54 @@ describe("TreeTable render", () => {
     const cols = Array.from(container.querySelectorAll("colgroup col"));
     expect(cols[0]).toHaveClass("arbor-col-label"); // label col
     const widthOf = (i: number) => (cols[i] as HTMLElement).style.width;
-    expect(widthOf(1)).toBe("160px"); // text default
-    expect(widthOf(2)).toBe("104px"); // number
-    expect(widthOf(3)).toBe("184px"); // single-select-split
-    expect(widthOf(4)).toBe("184px"); // multi-select-split
-    expect(widthOf(5)).toBe("300px"); // multiline-text
+    expect(widthOf(1)).toBe("180px"); // text default
+    expect(widthOf(2)).toBe("112px"); // number
+    expect(widthOf(3)).toBe("120px"); // single-select-split (no options → minimum)
+    expect(widthOf(4)).toBe("120px"); // multi-select-split (no options → minimum)
+    expect(widthOf(5)).toBe("240px"); // multiline-text: leftover space, floored at 240
     expect(widthOf(6)).toBe("277px"); // explicit user width wins
+    // A filler column absorbs leftover space; no data column stretches.
+    expect(cols.at(-1)).toHaveClass("arbor-col-fill");
+    expect((cols.at(-1) as HTMLElement).style.width).toBe("");
+  });
+
+  it("sizes the Item column from its longest label, clamped 240–380px", () => {
+    const snap = loginAs("D");
+    const labelWidth = (nodes: typeof snap.nodes) => {
+      const { container, unmount } = renderTable({ nodes });
+      const w = (container.querySelector("col.arbor-col-label") as HTMLElement).style.width;
+      unmount();
+      return parseInt(w, 10);
+    };
+    // Short labels → the 240px floor.
+    expect(labelWidth(snap.nodes)).toBe(240);
+    // A long label widens it, up to the 380px cap.
+    const longer = snap.nodes.map((n) =>
+      n.name === "X" ? { ...n, values: { ...n.values, "col:name": "A longer task label here" } } : n,
+    );
+    const mid = labelWidth(longer);
+    expect(mid).toBeGreaterThan(240);
+    expect(mid).toBeLessThan(380);
+    const huge = snap.nodes.map((n) =>
+      n.name === "X" ? { ...n, values: { ...n.values, "col:name": "x".repeat(200) } } : n,
+    );
+    expect(labelWidth(huge)).toBe(380);
+  });
+
+  it("measures the Item column from measureNodes when given (Proposed keeps Live's width)", () => {
+    const snap = loginAs("D");
+    const overlaid = snap.nodes.map((n) =>
+      n.name === "X" ? { ...n, values: { ...n.values, "col:name": "x".repeat(200) } } : n,
+    );
+    const { container } = renderTable({ nodes: overlaid, measureNodes: snap.nodes, preview: true });
+    expect((container.querySelector("col.arbor-col-label") as HTMLElement).style.width).toBe("240px");
+  });
+
+  it("honors an explicit width on the label column", () => {
+    const snap = loginAs("D");
+    const columns = snap.columns.map((c) => (c.is_label ? { ...c, width: 333 } : c));
+    const { container } = renderTable({ columns });
+    expect((container.querySelector("col.arbor-col-label") as HTMLElement).style.width).toBe("333px");
   });
 });
 
@@ -148,13 +190,6 @@ describe("TreeTable scroll-shadow wiring", () => {
 });
 
 describe("TreeTable CREATE affordances (PART C)", () => {
-  it("renders a root '+ Add node' button that calls onAddNode()", () => {
-    const onAddNode = vi.fn();
-    renderTable({ onAddNode });
-    fireEvent.click(screen.getByTestId("add-root-node"));
-    expect(onAddNode).toHaveBeenCalledTimes(1);
-  });
-
   it("threads onAddChild to each row; clicking a row's add-child calls it with the node", () => {
     const onAddChild = vi.fn();
     const { snap } = renderTable({ onAddChild });
@@ -187,7 +222,7 @@ describe("TreeTable CREATE affordances (PART C)", () => {
     expect(container.querySelector("td.arbor-actions-cell")).toBeNull();
   });
 
-  it("omits the root add button when onAddNode is not supplied", () => {
+  it("carries no root add button — root Add node lives in the sheet toolbar", () => {
     renderTable();
     expect(screen.queryByTestId("add-root-node")).not.toBeInTheDocument();
   });
@@ -316,7 +351,8 @@ describe("ghost column quick-add (insert to the right)", () => {
   // Header cells of the rendered <thead>, in DOM order — the ghost column has
   // to land at the right INDEX among them, not merely somewhere in the row.
   const headOrder = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll("thead th")).map(
+    // The trailing filler header is layout, not a column.
+    Array.from(container.querySelectorAll("thead th:not(.arbor-fill-head)")).map(
       (th) => th.getAttribute("data-testid") ?? "label",
     );
 

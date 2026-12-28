@@ -10,6 +10,7 @@ import type {
   Snapshot,
   Whoami,
 } from "./api";
+import { findMoreItem, queryMoreItem } from "./test/moreMenu";
 
 // Wrap the base mock client with a listChangeRequests that returns fixed CRs, so
 // the Proposed overlay's MOVE path is exercised end-to-end through the shell.
@@ -23,7 +24,7 @@ describe("App — snapshot-driven shell wiring", () => {
     const { client } = mockClient({ snapshot: loginAs("B") });
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    expect(screen.getByTestId("sheet-name")).toHaveTextContent("Sheet: S");
+    expect(screen.getByTestId("sheet-name")).toHaveTextContent(/^S$/);
     expect(screen.getByTestId("row-X")).toBeInTheDocument();
   });
 
@@ -459,8 +460,9 @@ describe("App — ImpersonationBar wiring (Feature: act-as)", () => {
     const snapsBefore = snapshotCalls.length;
     const whoamiBefore = whoamiCalls;
 
-    // The picker is shown (admin, not impersonating).
-    fireEvent.change(screen.getByTestId("impersonation-user"), { target: { value: "owner@x" } });
+    // The picker lives behind ⋯ → Act as… (admin, not impersonating).
+    fireEvent.click(await findMoreItem("act-as-open"));
+    fireEvent.change(await screen.findByTestId("impersonation-user"), { target: { value: "owner@x" } });
     fireEvent.click(screen.getByTestId("impersonation-begin"));
 
     await waitFor(() => expect(beginCalls).toEqual([{ user: "owner@x", reason: undefined }]));
@@ -636,7 +638,7 @@ describe("App — ProcessConfigPanel wiring (Feature: process)", () => {
   // The former standalone "Process" button now lives inside the unified Sheet
   // Settings modal's Process tab. Open Settings → Process, then wait for the panel.
   async function openProcessTab() {
-    fireEvent.click(await screen.findByTestId("sheet-settings-button"));
+    fireEvent.click(await findMoreItem("sheet-settings-button"));
     fireEvent.click(await screen.findByTestId("settings-tab-process"));
     await screen.findByTestId("process-config");
   }
@@ -645,7 +647,7 @@ describe("App — ProcessConfigPanel wiring (Feature: process)", () => {
     const { client } = processClient();
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    fireEvent.click(await screen.findByTestId("sheet-settings-button"));
+    fireEvent.click(await findMoreItem("sheet-settings-button"));
     // The unified Settings modal opens; its Process tab hosts the editor.
     expect(await screen.findByTestId("sheet-settings-modal")).toBeInTheDocument();
     fireEvent.click(await screen.findByTestId("settings-tab-process"));
@@ -658,7 +660,7 @@ describe("App — ProcessConfigPanel wiring (Feature: process)", () => {
     await screen.findByTestId("tree-table");
     // No settings surface until the header gear is clicked.
     expect(screen.queryByTestId("sheet-settings-modal")).toBeNull();
-    fireEvent.click(await screen.findByTestId("sheet-settings-button"));
+    fireEvent.click(await findMoreItem("sheet-settings-button"));
     // Opens on the default Columns tab, seeded from the single getSheetDefinition read.
     expect(await screen.findByTestId("settings-columns")).toBeInTheDocument();
     // The Flow / Delivery tabs are reachable from the same surface.
@@ -721,7 +723,7 @@ describe("App — ProcessConfigPanel wiring (Feature: process)", () => {
     const { client } = mockClient({ snapshot: loginAs("B") });
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    expect(screen.queryByTestId("sheet-settings-button")).toBeNull();
+    expect(await queryMoreItem("sheet-settings-button")).toBeNull();
   });
 
   it("renders the header nav (Inbox + Dashboard) links", async () => {
@@ -739,7 +741,7 @@ describe("App — ProcessConfigPanel wiring (Feature: process)", () => {
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
 
-    const btn = await screen.findByTestId("agent-tokens-button");
+    const btn = await findMoreItem("agent-tokens-button");
     // Not mounted until the button is clicked.
     expect(screen.queryByTestId("agent-tokens-modal")).toBeNull();
 

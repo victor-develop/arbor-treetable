@@ -26,6 +26,7 @@ export function Cell({
   preview,
   proposed,
   startEditing,
+  placeholder,
   comments,
   onOpenComments,
   onCommit,
@@ -56,6 +57,9 @@ export function Cell({
   // mode and focuses — this is how the row's edit-pencil opens the label cell's
   // inline editor without the row reaching into the cell's internals.
   startEditing?: number;
+  // Shown (grey italic) when the value is empty, e.g. "Untitled" for a label.
+  // Without it an empty cell renders blank.
+  placeholder?: string;
   // Per-cell comment rollup from the snapshot (open/resolved/unread counts).
   // Sparse: only present when the cell has >=1 comment. Drives the comment glyph.
   comments?: CellCommentSummary;
@@ -67,6 +71,10 @@ export function Cell({
 }): JSX.Element {
   const canEdit = column.can_edit;
   const interactive = isCellInteractive(column);
+  const longtext = column.type === "multiline-text";
+  const emptyText = placeholder ? (
+    <span className="arbor-cell-empty is-placeholder">{placeholder}</span>
+  ) : null;
   // The comment affordance: shown OUTSIDE preview (inert in Proposed) whenever the
   // host wired onOpenComments — even on a cell with ZERO comments, so a viewer can
   // START the first thread (it's hover-revealed to stay calm; a count/dot appears
@@ -88,7 +96,9 @@ export function Cell({
   if (preview) {
     return (
       <div
-        className={`arbor-cell is-readonly is-preview${proposed ? " is-proposed" : ""}`}
+        className={`arbor-cell is-readonly is-preview${longtext ? " is-longtext" : ""}${
+          proposed ? " is-proposed" : ""
+        }`}
         data-testid="cell"
         data-mode="preview"
         data-proposed={proposed ? "true" : undefined}
@@ -96,7 +106,7 @@ export function Cell({
         title={proposed ? "Proposed value" : undefined}
       >
         <span className="arbor-cell-value">
-          {renderStatic(value) || <span className="arbor-cell-empty">—</span>}
+          {renderStatic(value) || emptyText}
         </span>
         {proposed && <ProposedMarker />}
         {pending && (
@@ -115,8 +125,12 @@ export function Cell({
 
   if (!interactive) {
     return (
-      <div className="arbor-cell is-readonly" data-testid="cell" data-mode="readonly">
-        {renderStatic(value) || <span className="arbor-cell-empty">—</span>}
+      <div
+        className={`arbor-cell is-readonly${longtext ? " is-longtext" : ""}`}
+        data-testid="cell"
+        data-mode="readonly"
+      >
+        {renderStatic(value) || emptyText}
       </div>
     );
   }
@@ -153,6 +167,7 @@ export function Cell({
       pendingCount={pendingCount}
       isDraft={draft}
       startEditing={startEditing}
+      emptyText={emptyText}
       commentGlyph={glyph}
       onCommit={commitIfChanged}
     />
@@ -245,12 +260,14 @@ function TextLikeCell({
   pendingCount,
   isDraft,
   startEditing,
+  emptyText,
   commentGlyph,
   onCommit,
 }: {
   column: SnapshotColumn;
   value: unknown;
   canEdit: boolean;
+  emptyText: JSX.Element | null;
   pending?: boolean;
   pendingTitle?: string;
   pendingCount?: number;
@@ -329,7 +346,7 @@ function TextLikeCell({
         }
       >
         <span className="arbor-cell-value">
-          {renderStatic(value) || <span className="arbor-cell-empty">—</span>}
+          {renderStatic(value) || emptyText}
         </span>
         {isDraft && <DraftMarker />}
         {canEdit ? (
