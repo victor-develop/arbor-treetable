@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import App from "../App";
 import { loginAs, mockClient } from "../test/fixture";
 import type { ArborClient, SheetDefinition, WebhookEndpointView } from "../api";
+import { findMoreItem, queryMoreItem } from "../test/moreMenu";
 
 // A lean SheetDefinition so the unified Sheet Settings modal (which hosts the
 // Webhooks tab) can seed. Columns/process are irrelevant to the webhook specs.
@@ -23,7 +24,7 @@ const DEF: SheetDefinition = {
 // "Webhooks" header button now lives inside Settings). Returns once the embedded
 // register form is present.
 async function openWebhooks() {
-  fireEvent.click(await screen.findByTestId("sheet-settings-button"));
+  fireEvent.click(await findMoreItem("sheet-settings-button"));
   fireEvent.click(await screen.findByTestId("settings-tab-webhooks"));
   await screen.findByTestId("webhook-register-form");
 }
@@ -77,7 +78,7 @@ describe("WebhookPanel — sheet-admin webhook registration surface", () => {
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
 
-    const btn = await screen.findByTestId("sheet-settings-button");
+    const btn = await findMoreItem("sheet-settings-button");
     // The consolidated entry is a single gear "Settings" button (title carries
     // the full "Sheet Settings" name for the a11y/tooltip label).
     expect(btn).toHaveTextContent(/settings/i);
@@ -163,6 +164,6 @@ describe("WebhookPanel — sheet-admin webhook registration surface", () => {
     const base = mockClient({ snapshot: loginAs("B") });
     render(<App client={base.client} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    expect(screen.queryByTestId("sheet-settings-button")).toBeNull();
+    expect(await queryMoreItem("sheet-settings-button")).toBeNull();
   });
 });

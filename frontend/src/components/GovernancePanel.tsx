@@ -109,13 +109,20 @@ export function GovernancePanel({
     delegationCount === 0 &&
     activity == null;
   const activeTab = tabs.find((t) => t.key === active) ?? tabs[0];
+  // Nothing queued (history aside): stay a slim tab strip so an almost-empty
+  // sheet isn't dominated by empty inboxes. Picking a tab opens it.
+  const [expanded, setExpanded] = useState(false);
+  const quiet =
+    !allZero && changeRequestCount === 0 && notificationCount === 0 && delegationCount === 0;
+  const compact = quiet && !expanded;
 
   return (
     <section
-      className={`arbor-governance${allZero ? " is-collapsed" : ""}`}
+      className={`arbor-governance${allZero ? " is-collapsed" : ""}${compact ? " is-compact" : ""}`}
       data-testid="governance-panel"
       data-active-tab={active}
       data-collapsed={allZero}
+      data-compact={compact}
     >
       <div className="arbor-governance-tabs" role="tablist" data-testid="governance-tabs">
         {tabs.map((t) => (
@@ -131,20 +138,19 @@ export function GovernancePanel({
             data-count={t.count}
             onClick={() => {
               userPicked.current = true;
+              setExpanded(true);
               setActive(t.key);
             }}
           >
-            {t.label}{" "}
-            {/* Zero-count badges de-emphasize (muted) so attention routes to tabs
-                with work; non-zero badges stay at the standard weight. */}
-            <span className={`arbor-count${t.count === 0 ? " is-zero" : ""}`}>
-              {"badge" in t ? t.badge : t.count}
-            </span>
+            {t.label}
+            {t.count > 0 && (
+              <span className="arbor-count">{"badge" in t ? t.badge : t.count}</span>
+            )}
           </button>
         ))}
       </div>
 
-      {allZero ? (
+      {compact ? null : allZero ? (
         // Entire inbox collapses to a slim header bar + one quiet line.
         <p className="arbor-governance-empty" data-testid="governance-empty">
           No pending governance

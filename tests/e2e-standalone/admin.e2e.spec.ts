@@ -50,7 +50,8 @@ test("admin signs in, creates a role in the Catalog, manages users", async ({
   await expect(page).toHaveURL(new RegExp(`sheet=${sheetName}`));
 
   // 3. viewer.is_admin (from the ARBOR_ADMIN_EMAILS bootstrap) surfaces as the
-  //    admin-only header button; it opens the Admin modal.
+  //    admin-only ⋯ menu item; it opens the Admin modal.
+  await page.getByTestId("more-menu-button").click();
   const rolesButton = page.getByTestId("roles-admin-button");
   await expect(rolesButton).toBeVisible();
   await rolesButton.click();
@@ -88,6 +89,7 @@ test("admin signs in, creates a role in the Catalog, manages users", async ({
   //    list_users fetch), proving persistence rather than local echo.
   await page.getByTestId("roles-modal-close").click();
   await expect(page.getByTestId("roles-modal")).toHaveCount(0);
+  await page.getByTestId("more-menu-button").click();
   await rolesButton.click();
   await page.getByTestId("admin-tab-users").click();
   await expect(page.getByTestId(`admin-users-admin-${MEMBER}`)).toBeChecked();

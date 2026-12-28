@@ -16,6 +16,7 @@ import type {
   RoleGrantView,
   RoleView,
 } from "../api";
+import { findMoreItem, queryMoreItem } from "../test/moreMenu";
 
 const ROLES: RoleView[] = [
   { role: "pm", label: "PM", applicable: true, active: true, viewer_holds: false, viewer_has_open_application: false },
@@ -48,7 +49,7 @@ describe("RolesModal — global header-launched admin Roles modal", () => {
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
 
-    const btn = await screen.findByTestId("roles-admin-button");
+    const btn = await findMoreItem("roles-admin-button");
     // 2 proposed applications -> badge "2".
     await waitFor(() => expect(btn.querySelector(".arbor-count")?.textContent?.trim()).toBe("2"));
     expect(btn).toHaveTextContent(/roles/i);
@@ -62,7 +63,7 @@ describe("RolesModal — global header-launched admin Roles modal", () => {
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
 
-    fireEvent.click(await screen.findByTestId("roles-admin-button"));
+    fireEvent.click(await findMoreItem("roles-admin-button"));
     const modal = await screen.findByTestId("roles-modal");
     expect(within(modal).getByTestId("roles-panel")).toBeInTheDocument();
     expect(within(modal).getByTestId("role-applications")).toBeInTheDocument();
@@ -75,7 +76,7 @@ describe("RolesModal — global header-launched admin Roles modal", () => {
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
 
-    fireEvent.click(await screen.findByTestId("roles-admin-button"));
+    fireEvent.click(await findMoreItem("roles-admin-button"));
     await screen.findByTestId("roles-modal");
 
     fireEvent.click(screen.getByTestId("role-app-approve-a1"));
@@ -94,7 +95,7 @@ describe("RolesModal — global header-launched admin Roles modal", () => {
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
 
-    fireEvent.click(await screen.findByTestId("roles-admin-button"));
+    fireEvent.click(await findMoreItem("roles-admin-button"));
     await screen.findByTestId("roles-modal");
     fireEvent.click(screen.getByTestId("roles-modal-close"));
     expect(screen.queryByTestId("roles-modal")).toBeNull();
@@ -111,6 +112,6 @@ describe("RolesModal — global header-launched admin Roles modal", () => {
     };
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    expect(screen.queryByTestId("roles-admin-button")).toBeNull();
+    expect(await queryMoreItem("roles-admin-button")).toBeNull();
   });
 });

@@ -111,6 +111,9 @@ def serialize_snapshot(
     return {
         "sheet": {
             "name": sheet.name,
+            # Raw display title; "" when unset (no fallback to ``name``) so the
+            # FE can tell an untitled sheet from one titled after its name.
+            "title": getattr(sheet, "title", "") or "",
             "structural_owner": sheet.structural_owner,
             "settings": dict(getattr(sheet, "settings", {}) or {}),
         },

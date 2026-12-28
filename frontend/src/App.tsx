@@ -44,7 +44,16 @@ import { uniqueField } from "./lib/columns";
 import { AgentDock } from "./components/AgentDock";
 import { ImportExport } from "./components/ImportExport";
 import { SubscriptionControl, NotificationItem } from "./components/SubscriptionControl";
-import { GearIcon } from "./components/icons";
+import {
+  ColumnsIcon,
+  DensityIcon,
+  InboxIcon,
+  LayoutIcon,
+  PlusIcon,
+} from "./components/icons";
+import { MoreMenu, type MoreMenuItem } from "./components/MoreMenu";
+import { ToolbarPopover } from "./components/Popover";
+import { sheetHeading } from "./lib/layout";
 import { DelegationControl } from "./components/DelegationControl";
 import { ViewMenu, reorderByDrag } from "./components/ViewMenu";
 import { SavedViewsMenu } from "./components/SavedViewsMenu";
@@ -371,12 +380,11 @@ function ConnectedShell({
     viewModeResolved.current = true;
     setViewMode(m);
   }, []);
-  // Compute the proposed overlay only when previewing (pure; cheap either way).
-  // In "live" mode nothing is overlaid and the real sheet.nodes render as today.
-  const overlay = useMemo(
-    () => (viewMode === "proposed" ? applyProposedOverlay(sheet.nodes, crs) : null),
-    [viewMode, sheet.nodes, crs],
-  );
+  // The proposed overlay (pure, cheap) — always computed so the toggle can show
+  // how many changes Proposed would apply; only rendered while previewing.
+  const pendingOverlay = useMemo(() => applyProposedOverlay(sheet.nodes, crs), [sheet.nodes, crs]);
+  const pendingChanges = pendingOverlay.proposedCells.size + pendingOverlay.movedNodes.size;
+  const overlay = viewMode === "proposed" ? pendingOverlay : null;
   const proposedCell = useCallback(
     (node: string, column: string): boolean => !!overlay?.proposedCells.has(cellKey(node, column)),
     [overlay],
@@ -406,6 +414,11 @@ function ConnectedShell({
   // minted for the viewer's own identity, so every authenticated user gets the
   // button. Same header-launched, mounted-only-when-open shape as rolesOpen.
   const [agentTokensOpen, setAgentTokensOpen] = useState(false);
+  // App bar / toolbar popovers: at most one open at a time.
+  const [openPopover, setOpenPopover] = useState<"view" | "saved" | "more" | null>(null);
+  const [dataOpen, setDataOpen] = useState(false);
+  const [actAsOpen, setActAsOpen] = useState(false);
+  const [agentOpenSignal, setAgentOpenSignal] = useState(0);
   // Ghost-column quick add (entry: hover "+" on ANY column header): the submit
   // derives the field key and lets the server default type/owner. `after` is
   // the column the new one goes immediately to the right of — a STORED position
@@ -974,84 +987,218 @@ function ConnectedShell({
   }
 
   // Impersonation viewer hints: prefer the live whoami envelope (freshest), then
-  // fall back to the snapshot viewer block. The bar drives its banner/picker off
-  // these; visibility = admin (picker) OR impersonating (banner).
+  // fall back to the snapshot viewer block. The banner shows while impersonating;
+  // the admin's "Act as…" picker lives in the ⋯ menu.
   const impersonating = whoami.impersonating || (snap?.viewer?.impersonating ?? false);
   const effectiveUser = whoami.user ?? snap?.actor ?? null;
   const realUser = whoami.real_user ?? snap?.viewer?.real_user ?? null;
 
+  const heading = sheetHeading(snap?.sheet.name ?? sheetName, snap?.sheet.title);
+  const nodeCount = snap?.nodes.length ?? 0;
+
+  const moreItems: MoreMenuItem[] = [];
+  if (canConfigProcess) {
+    moreItems.push({
+      key: "settings",
+      section: "Sheet",
+      label: "Settings",
+      testId: "sheet-settings-button",
+      title: "Sheet Settings",
+      onSelect: openSettings,
+    });
+  }
+  moreItems.push(
+    {
+      key: "data",
+      section: "Sheet",
+      label: "Import / export",
+      testId: "data-disclosure",
+      onSelect: () => setDataOpen(true),
+    },
+    {
+      key: "tokens",
+      section: "Account",
+      label: "Agent tokens",
+      testId: "agent-tokens-button",
+      onSelect: () => setAgentTokensOpen(true),
+    },
+  );
+  if (isAdmin) {
+    moreItems.push({
+      key: "roles",
+      section: "Admin",
+      label: "Roles",
+      testId: "roles-admin-button",
+      badge: pendingRoleApplications,
+      title: pendingRoleApplications > 0 ? `${pendingRoleApplications} pending role requests` : undefined,
+      onSelect: () => setRolesOpen(true),
+    });
+    if (!impersonating) {
+      moreItems.push({
+        key: "act-as",
+        section: "Admin",
+        label: "Act as…",
+        testId: "act-as-open",
+        onSelect: () => setActAsOpen(true),
+      });
+    }
+  }
+
+  const importExport = snap ? (
+    <ErrorBoundary label="import-export">
+      <ImportExport
+        snapshot={snap}
+        targetSheet={sheetName}
+        onExport={(text) => downloadJson(`${snap.sheet.name}.json`, text)}
+        onConfirmImport={async (steps) => {
+          // Replay the governed plan in order (columns → nodes), awaiting
+          // each. Source node names don't exist in the target sheet, so map
+          // each source name (_src) to the new node id and rewrite child
+          // parent references as we go. Then refetch + signal completion.
+          const idMap: Record<string, string> = {};
+          for (const step of steps) {
+            if (step.action === "addNode") {
+              const { _src, parent, ...rest } = step.params as Record<string, unknown>;
+              const realParent = typeof parent === "string" ? (idMap[parent] ?? null) : null;
+              const out = await sheet.dispatch("addNode", { ...rest, parent: realParent });
+              const newId = (out.data as { node?: string } | undefined)?.node;
+              if (typeof _src === "string" && newId) idMap[_src] = newId;
+            } else {
+              await sheet.dispatch(step.action, step.params);
+            }
+          }
+          await sheet.refetch();
+          sheet.setBanner({ kind: "saved", message: "Import completed" });
+          setDataOpen(false);
+        }}
+      />
+    </ErrorBoundary>
+  ) : null;
+
+  const emptySheet = (
+    <div className="arbor-empty-card" data-testid="empty-sheet">
+      <h3>This sheet has no rows yet</h3>
+      <p>
+        Rows form a tree: add a few top-level items, then nest work under them. Add columns
+        for owner, status, dates and so on with the + in the header.
+      </p>
+      {!preview && (
+        <div className="arbor-empty-actions">
+          <button
+            type="button"
+            className="arbor-btn-primary"
+            data-testid="empty-add-row"
+            onClick={() => addNode(null)}
+          >
+            Add the first row
+          </button>
+          <button type="button" data-testid="empty-import" onClick={() => setDataOpen(true)}>
+            Import JSON
+          </button>
+          <button
+            type="button"
+            data-testid="empty-ask-agent"
+            onClick={() => setAgentOpenSignal((n) => n + 1)}
+          >
+            Ask the agent to draft rows
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <main className="arbor-app">
-      <header className="arbor-header">
-        <div className="arbor-header-titles">
-          {/* Back to the sheet-list home. Navigation is URL-driven: the home is the
-              same path with no ?sheet= param (index.tsx renders <SheetList/> then). */}
+    <main className="arbor-app arbor-sheet-page" data-view-mode={viewMode}>
+      {impersonating && (
+        <ImpersonationBar
+          isAdmin={isAdmin}
+          impersonating={impersonating}
+          effectiveUser={effectiveUser}
+          realUser={realUser}
+          onBegin={beginImpersonation}
+          onStop={endImpersonation}
+        />
+      )}
+      <header className="arbor-appbar">
+        {/* Back to the sheet-list home. Navigation is URL-driven: the home is the
+            same path with no ?sheet= param (index.tsx renders <SheetList/> then). */}
+        <nav className="arbor-crumb" aria-label="Breadcrumb">
           <a
             className="arbor-back-link"
             data-testid="back-to-sheets"
             href={typeof window !== "undefined" ? window.location.pathname : "/"}
           >
-            ‹ All sheets
+            <span className="arbor-logo" aria-hidden="true">
+              A
+            </span>
+            All sheets
           </a>
-          <h1>Arbor</h1>
-          <div className="arbor-header-meta">
-            <span data-testid="sheet-name">Sheet: {snap?.sheet.name ?? sheetName}</span>
-            {snap && <span data-testid="node-count">{snap.nodes.length} nodes</span>}
-          </div>
-          {/* URL-driven nav (matches the back-link pattern; index.tsx routes these):
-              the per-user cross-sheet Inbox (?inbox) and this sheet's process
-              Dashboard (?sheet=<name>&dashboard=1). Anchors, so no router needed. */}
-          <nav className="arbor-nav" data-testid="app-nav">
-            <a className="arbor-nav-link" data-testid="nav-inbox" href="?inbox=1">
-              Inbox
-            </a>
-            <a
-              className="arbor-nav-link"
-              data-testid="nav-dashboard"
-              href={`?sheet=${encodeURIComponent(sheetName)}&dashboard=1`}
+          <span className="arbor-crumb-sep" aria-hidden="true">
+            /
+          </span>
+        </nav>
+        <div className="arbor-appbar-title">
+          <h1 data-testid="sheet-name" className={heading.untitled ? "is-untitled" : undefined}>
+            {heading.text}
+          </h1>
+          {heading.idChip && (
+            <span
+              className="arbor-sheet-id"
+              data-testid="sheet-id"
+              title="Sheet id — used in links and the API"
             >
-              Dashboard
-              {processBadge && (processBadge.pending > 0 || processBadge.breached > 0) && (
-                <span
-                  className="arbor-process-badge"
-                  data-testid="process-badge"
-                  data-breached={processBadge.breached > 0}
-                  title={`${processBadge.pending} pending · ${processBadge.breached} out of SLA`}
-                >
-                  <span className="arbor-process-badge-pending" data-testid="process-badge-pending">
-                    {processBadge.pending}
-                  </span>
-                  {processBadge.breached > 0 && (
-                    <span
-                      className="arbor-process-badge-breached"
-                      data-testid="process-badge-breached"
-                    >
-                      {processBadge.breached}
-                    </span>
-                  )}
-                </span>
-              )}
-            </a>
-          </nav>
+              {heading.idChip}
+            </span>
+          )}
+          {snap && (
+            <span className="arbor-appbar-meta" data-testid="node-count">
+              {nodeCount} {nodeCount === 1 ? "node" : "nodes"}
+            </span>
+          )}
         </div>
+        {/* URL-driven nav (index.tsx routes these): this sheet's process
+            Dashboard (?sheet=<name>&dashboard=1) and the cross-sheet Inbox. */}
+        <nav className="arbor-tabs" data-testid="app-nav" aria-label="Sheet views">
+          <span className="arbor-tab is-active" aria-current="page">
+            Table
+          </span>
+          <a
+            className="arbor-tab arbor-nav-link"
+            data-testid="nav-dashboard"
+            href={`?sheet=${encodeURIComponent(sheetName)}&dashboard=1`}
+          >
+            Dashboard
+            {processBadge && (processBadge.pending > 0 || processBadge.breached > 0) && (
+              <span
+                className="arbor-process-badge"
+                data-testid="process-badge"
+                data-breached={processBadge.breached > 0}
+              >
+                {processBadge.breached > 0 && (
+                  <span
+                    className="arbor-process-badge-breached"
+                    data-testid="process-badge-breached"
+                    title="Rows past their process deadline"
+                  >
+                    {processBadge.breached} out of SLA
+                  </span>
+                )}
+                {processBadge.pending > 0 && (
+                  <span
+                    className="arbor-process-badge-pending"
+                    data-testid="process-badge-pending"
+                    title="Rows waiting on a process step"
+                  >
+                    {processBadge.pending} pending
+                  </span>
+                )}
+              </span>
+            )}
+          </a>
+        </nav>
+        <div className="arbor-appbar-spacer" />
         {snap && (
-          <div className="arbor-header-controls">
-            {/* Impersonation (Feature: act-as). Renders nothing for a non-admin who
-                isn't impersonating; an "Act as…" picker for an admin; a persistent
-                high-contrast banner (with Stop) while impersonating. Drives off the
-                whoami/snapshot viewer hints; begin/end refetch whoami + the sheet. */}
-            <ImpersonationBar
-              isAdmin={isAdmin}
-              impersonating={impersonating}
-              effectiveUser={effectiveUser}
-              realUser={realUser}
-              onBegin={beginImpersonation}
-              onStop={endImpersonation}
-            />
-            {/* Live | Proposed segmented control. "Proposed" overlays every
-                pending change as a READ-ONLY preview (cell suggestions + open
-                move CRs); "Live" restores today's editable view. */}
-            <ViewModeToggle mode={viewMode} onChange={changeViewMode} />
+          <div className="arbor-appbar-actions">
             <SubscriptionControl
               sheet={sheetName}
               subscribed={snap.viewer?.subscribed ?? false}
@@ -1071,165 +1218,142 @@ function ConnectedShell({
                 void sheet.dispatch("unsubscribe", params).then(() => sheet.refetch())
               }
             />
-            {/* "Request a role" — the user self-application control (Feature:
-                roles), available to every user. Renders nothing when there is
+            {/* Self-service role requests; renders nothing when there is
                 nothing to request and no roles held. */}
             <RequestRoleControl roles={roles} onApply={(p) => roleOp("applyForRole", p)} />
-            {/* Unified Sheet Settings (consolidates the former Process modal,
-                Webhooks modal, per-column gear, and toolbar Add-column into ONE
-                tabbed surface). Structural-owner / admin only; seeded from the
-                single getSheetDefinition read — the SAME capability the LLM agent
-                uses, so the panel and the agent never diverge on the schema. */}
-            {canConfigProcess && (
-              <button
-                type="button"
-                className="arbor-sheet-settings-btn"
-                data-testid="sheet-settings-button"
-                aria-haspopup="dialog"
-                aria-expanded={settingsOpen}
-                title="Sheet Settings"
-                onClick={openSettings}
-              >
-                <GearIcon />
-                <span>Settings</span>
-              </button>
-            )}
-            {/* Global Roles admin (admin-only). Role data is site-wide, so this
-                opens a MODAL rather than living in the per-sheet Governance panel.
-                Badge = pending applications so the admin sees actionable work. */}
-            {isAdmin && (
-              <button
-                type="button"
-                className="arbor-roles-admin-btn"
-                data-testid="roles-admin-button"
-                aria-haspopup="dialog"
-                aria-expanded={rolesOpen}
-                onClick={() => setRolesOpen(true)}
-              >
-                Roles
-                {pendingRoleApplications > 0 && (
-                  <span className="arbor-count">{pendingRoleApplications}</span>
-                )}
-              </button>
-            )}
-            {/* Agent tokens (Feature: agent tokens). Sits next to Roles but is
-                NOT admin-gated: the token carries the VIEWER's own identity and
-                scope, so issuing one is a self-service act. */}
-            <button
-              type="button"
-              className="arbor-agent-tokens-btn"
-              data-testid="agent-tokens-button"
-              aria-haspopup="dialog"
-              aria-expanded={agentTokensOpen}
-              title="Agent tokens"
-              onClick={() => setAgentTokensOpen(true)}
-            >
-              Agent tokens
-            </button>
-            {/* ImportExport moves out of the main stack into a collapsible "Data"
-                disclosure here — reclaims the prime post-table slot for governance.
-                The ImportExport API is unchanged; only its mount point moves. */}
-            <details className="arbor-data-disclosure" data-testid="data-disclosure">
-              <summary>Data</summary>
-              <div className="arbor-data-disclosure-body">
-                <ErrorBoundary label="import-export">
-                <ImportExport
-                  snapshot={snap}
-                  targetSheet={sheetName}
-                  onExport={(text) => downloadJson(`${snap.sheet.name}.json`, text)}
-                  onConfirmImport={async (steps) => {
-                    // Replay the governed plan in order (columns → nodes), awaiting
-                    // each. Source node names don't exist in the target sheet, so map
-                    // each source name (_src) to the new node id and rewrite child
-                    // parent references as we go. Then refetch + signal completion.
-                    const idMap: Record<string, string> = {};
-                    for (const step of steps) {
-                      if (step.action === "addNode") {
-                        const { _src, parent, ...rest } = step.params as Record<string, unknown>;
-                        const realParent =
-                          typeof parent === "string" ? (idMap[parent] ?? null) : null;
-                        const out = await sheet.dispatch("addNode", { ...rest, parent: realParent });
-                        const newId = (out.data as { node?: string } | undefined)?.node;
-                        if (typeof _src === "string" && newId) idMap[_src] = newId;
-                      } else {
-                        await sheet.dispatch(step.action, step.params);
-                      }
-                    }
-                    await sheet.refetch();
-                    sheet.setBanner({ kind: "saved", message: "Import completed" });
-                  }}
-                />
-                </ErrorBoundary>
-              </div>
-            </details>
-          </div>
-        )}
-        {sheet.banner && (
-          <div
-            className={`arbor-banner is-${sheet.banner.kind}`}
-            role={sheet.banner.kind === "error" ? "alert" : "status"}
-            data-testid="banner"
-            data-kind={sheet.banner.kind}
-          >
-            {sheet.banner.message}
-            {sheet.banner.change_request && (
-              <span data-testid="banner-cr"> ({sheet.banner.change_request})</span>
-            )}
+            <a className="arbor-ibtn" data-testid="nav-inbox" href="?inbox=1" title="Inbox">
+              <InboxIcon size={16} />
+              <span>Inbox</span>
+            </a>
+            <MoreMenu
+              items={moreItems}
+              open={openPopover === "more"}
+              onOpenChange={(o) => setOpenPopover(o ? "more" : null)}
+            />
           </div>
         )}
       </header>
 
+      {snap && (
+        <div
+          className={`arbor-sheet-toolbar${preview ? " is-preview" : ""}`}
+          data-testid="sheet-toolbar"
+          data-mode={viewMode}
+        >
+          <ViewModeToggle mode={viewMode} onChange={changeViewMode} pendingCount={pendingChanges} />
+          <span className="arbor-vsep" aria-hidden="true" />
+          {/* Presentation-only view controls (hide/reorder/resize). Lists ONLY
+              the read-ACL-filtered snapshot columns and emits a SheetView. */}
+          <ToolbarPopover
+            testId="view-disclosure"
+            label="View"
+            icon={<ColumnsIcon size={16} />}
+            open={openPopover === "view"}
+            onOpenChange={(o) => setOpenPopover(o ? "view" : null)}
+          >
+            <ViewMenu
+              columns={snap.columns}
+              view={sheet.view}
+              onChange={sheet.setView}
+              // The one place a column order becomes SHARED. ViewMenu still
+              // dispatches nothing itself — it hands us the resolved order.
+              onSaveSharedOrder={saveSharedColumnOrder}
+              // A read-filtered column list cannot express the COMPLETE
+              // order setColumnOrder demands, so the affordance is
+              // withdrawn rather than offered and failed.
+              columnsFiltered={snap.viewer?.columns_filtered}
+            />
+          </ToolbarPopover>
+          {/* Named arrangements persisted server-side. Nothing is
+              auto-applied: the list loads, the user picks. */}
+          <ToolbarPopover
+            testId="saved-views-disclosure"
+            label="Saved views"
+            icon={<LayoutIcon size={16} />}
+            open={openPopover === "saved"}
+            onOpenChange={(o) => setOpenPopover(o ? "saved" : null)}
+          >
+            <SavedViewsMenu
+              sheet={sheetName}
+              view={sheet.view}
+              onApply={sheet.applyView}
+              client={client}
+            />
+          </ToolbarPopover>
+          <div
+            className="arbor-density"
+            role="group"
+            aria-label="Row density"
+            data-testid="density-toggle"
+          >
+            {(["compact", "comfortable", "expand"] as const).map((d) => {
+              const name = d === "compact" ? "Compact" : d === "comfortable" ? "Cozy" : "Expand";
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={density === d}
+                  aria-label={name}
+                  title={d === "expand" ? "Expand — wrap long text" : name}
+                  data-testid={`density-${d}`}
+                  onClick={() => setDensity(d)}
+                >
+                  <DensityIcon density={d} size={16} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="arbor-appbar-spacer" />
+          {preview ? (
+            <>
+              <span className="arbor-preview-msg" data-testid="proposed-message" role="status">
+                <strong>Read-only preview</strong>
+                {" · "}
+                {pendingChanges > 0
+                  ? `${pendingChanges} pending ${pendingChanges === 1 ? "change" : "changes"} applied`
+                  : "nothing is pending, so this matches Live"}
+              </span>
+              <button
+                type="button"
+                data-testid="proposed-back-to-live"
+                onClick={() => changeViewMode("live")}
+              >
+                Back to Live
+              </button>
+            </>
+          ) : (
+            // Root-level add (parent=null). Shown for everyone — a non-owner
+            // click files a CR, like any other governed write.
+            <button
+              type="button"
+              className="arbor-add-node arbor-btn-primary"
+              data-testid="add-root-node"
+              onClick={() => addNode(null)}
+            >
+              <PlusIcon size={14} />
+              <span>Add node</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {sheet.banner && (
+        <div
+          className={`arbor-banner is-${sheet.banner.kind}`}
+          role={sheet.banner.kind === "error" ? "alert" : "status"}
+          data-testid="banner"
+          data-kind={sheet.banner.kind}
+        >
+          {sheet.banner.message}
+          {sheet.banner.change_request && (
+            <span data-testid="banner-cr"> ({sheet.banner.change_request})</span>
+          )}
+        </div>
+      )}
+
       {snap ? (
         <div className="arbor-body">
           <section className="arbor-main">
-            <div className="arbor-toolbar">
-              {/* Feature 2 — presentation-only view controls (hide/reorder/
-                  resize). Lists ONLY the read-ACL-filtered snapshot columns and
-                  emits a SheetView; zero executeAction calls. */}
-              <details className="arbor-view-disclosure" data-testid="view-disclosure">
-                <summary>View</summary>
-                <ViewMenu
-                  columns={snap.columns}
-                  view={sheet.view}
-                  onChange={sheet.setView}
-                  // The one place a column order becomes SHARED. ViewMenu still
-                  // dispatches nothing itself — it hands us the resolved order.
-                  onSaveSharedOrder={saveSharedColumnOrder}
-                  // A read-filtered column list cannot express the COMPLETE
-                  // order setColumnOrder demands, so the affordance is
-                  // withdrawn rather than offered and failed.
-                  columnsFiltered={snap.viewer?.columns_filtered}
-                />
-              </details>
-              {/* Feature: saved views — NAMED arrangements persisted server-side
-                  (private by default, publishable to the sheet). Sits next to
-                  "View" because it is the same overlay, just remembered. Nothing
-                  is auto-applied: the list loads, the user picks. */}
-              <details className="arbor-view-disclosure" data-testid="saved-views-disclosure">
-                <summary>Saved views</summary>
-                <SavedViewsMenu
-                  sheet={sheetName}
-                  view={sheet.view}
-                  onApply={sheet.applyView}
-                  client={client}
-                />
-              </details>
-              {/* Row-density control: clamp long-text cells to 2/3 lines or
-                  expand them — keeps the dense matrix scannable (UX review D2). */}
-              <div className="arbor-density" role="group" aria-label="Row density" data-testid="density-toggle">
-                {(["compact", "comfortable", "expand"] as const).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={density === d}
-                    data-testid={`density-${d}`}
-                    onClick={() => setDensity(d)}
-                  >
-                    {d === "compact" ? "Compact" : d === "comfortable" ? "Cozy" : "Expand"}
-                  </button>
-                ))}
-              </div>
-            </div>
             <div className="arbor-tree-card" data-density={density}>
               <ErrorBoundary label="tree-table">
               <TreeTable
@@ -1237,6 +1361,9 @@ function ConnectedShell({
                 // Proposed preview renders the OVERLAID nodes (pending cell values
                 // + relocated moves); Live renders the real sheet.nodes as today.
                 nodes={preview && overlay ? overlay.nodes : sheet.nodes}
+                // Column widths always measure the live tree, so switching
+                // modes never moves the grid.
+                measureNodes={sheet.nodes}
                 labelColumn={snap.label_column}
                 collapsed={sheet.collapsed}
                 onToggle={sheet.toggle}
@@ -1252,14 +1379,14 @@ function ConnectedShell({
                 isPendingMove={isPendingMove}
                 onCommitCell={commitCell}
                 onMove={move}
-                onColumnSettings={setEditingColumn}
+                onColumnSettings={preview ? undefined : setEditingColumn}
                 onDeleteNode={del}
                 onAddChild={(n) => addNode(n.name)}
                 onAddSibling={(n) => addNode(n.parent ?? null)}
                 onEdit={startEditNode}
                 editingNode={editingNode}
                 editSignal={editSignal}
-                onAddNode={() => addNode(null)}
+                emptyState={emptySheet}
                 onCreateColumn={quickAddColumn}
                 // Header drag = reorder MY view (no round-trip, no approval).
                 onReorderColumns={reorderColumnsInView}
@@ -1273,8 +1400,8 @@ function ConnectedShell({
             </div>
             {/* Draft flow — the "Review N change(s)" bar. Mounted ONLY while the
                 viewer has >=1 unsubmitted draft (owners commit directly and never
-                see it). Clicking it opens the Draft Review modal. */}
-            {sheet.draftCount > 0 && (
+                see it) and not in the read-only preview. */}
+            {sheet.draftCount > 0 && !preview && (
               <DraftReviewBar count={sheet.draftCount} onReview={() => setDraftReviewOpen(true)} />
             )}
             {editingColumn && (
@@ -1339,6 +1466,7 @@ function ConnectedShell({
               client={client}
               sheet={sheetName}
               onActionObserved={() => void sheet.refetch()}
+              openSignal={agentOpenSignal}
             />
           </ErrorBoundary>
           {/* Comments (Feature: comments). A right-edge drawer pinned BELOW the
@@ -1443,6 +1571,67 @@ function ConnectedShell({
                 }}
               />
             </ErrorBoundary>
+          )}
+          {dataOpen && (
+            <div
+              className="arbor-modal-backdrop"
+              data-testid="data-modal"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setDataOpen(false);
+              }}
+            >
+              <div className="arbor-modal arbor-modal-sm" role="dialog" aria-label="Import / export">
+                <header className="arbor-modal-head">
+                  <span>Import / export</span>
+                  <button
+                    type="button"
+                    data-testid="data-modal-close"
+                    aria-label="Close"
+                    onClick={() => setDataOpen(false)}
+                  >
+                    ✕
+                  </button>
+                </header>
+                {importExport}
+              </div>
+            </div>
+          )}
+          {actAsOpen && isAdmin && !impersonating && (
+            <div
+              className="arbor-modal-backdrop"
+              data-testid="act-as-modal"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setActAsOpen(false);
+              }}
+            >
+              <div className="arbor-modal arbor-modal-sm" role="dialog" aria-label="Act as another user">
+                <header className="arbor-modal-head">
+                  <span>Act as…</span>
+                  <button
+                    type="button"
+                    data-testid="act-as-close"
+                    aria-label="Close"
+                    onClick={() => setActAsOpen(false)}
+                  >
+                    ✕
+                  </button>
+                </header>
+                <p className="arbor-modal-note">
+                  Every edit is recorded as them, with you as the real actor.
+                </p>
+                <ImpersonationBar
+                  isAdmin={isAdmin}
+                  impersonating={false}
+                  effectiveUser={effectiveUser}
+                  realUser={realUser}
+                  onBegin={(user, reason) => {
+                    setActAsOpen(false);
+                    beginImpersonation(user, reason);
+                  }}
+                  onStop={endImpersonation}
+                />
+              </div>
+            </div>
           )}
           {/* Agent Tokens modal — self-service, mounted only when open. It owns
               its own token list (client.listAgentTokens) and passes the sheet in

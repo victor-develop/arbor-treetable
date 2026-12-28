@@ -21,7 +21,7 @@ test("the Sheet Settings modal opens without crashing", async ({ page }) => {
   // A row FIRST (an empty sheet renders no header, so no ghost opener), then a
   // column, so every tab has something to render.
   await page.getByRole("button", { name: /add node/i }).click();
-  await expect(page.getByText("No nodes yet.")).toHaveCount(0);
+  await expect(page.getByTestId("empty-sheet")).toHaveCount(0);
   await page.getByTestId("ghost-col-open-label").hover();
   await page.getByTestId("ghost-col-open-label").click();
   const ghost = page.getByTestId("ghost-col-input");
@@ -29,7 +29,8 @@ test("the Sheet Settings modal opens without crashing", async ({ page }) => {
   await ghost.press("Enter");
   await expect(page.getByRole("columnheader", { name: /notes/i })).toBeVisible();
 
-  // The creator is the structural owner, so the gear renders.
+  // The creator is the structural owner, so Settings is in the ⋯ menu.
+  await page.getByTestId("more-menu-button").click();
   await page.getByTestId("sheet-settings-button").click();
 
   // The boundary must NOT catch anything, and the panel must actually render.

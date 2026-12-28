@@ -4,11 +4,21 @@
 // dispatch. Move params are computed purely (computeMove) and illegal drops are
 // suppressed before any round-trip (WEB_UI-044/-045).
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { CellCommentSummary, SnapshotColumn, SnapshotNode } from "../api";
 import { buildVisibleRows, computeMove, type DropPosition } from "../lib/tree";
+import { labelColumnWidth, layoutColumns, nodeLabelText } from "../lib/layout";
 import { TreeRow } from "./TreeRow";
-import { GearIcon, PlusIcon } from "./icons";
+import { GearIcon } from "./icons";
 
 // Whether a horizontally-scrolling viewport is clipping content to the left
 // and/or right of the current scroll position. Pure + exported so the
@@ -72,8 +82,10 @@ export type TreeTableProps = {
   // row receives the signal so its label Cell enters edit mode + focuses.
   editingNode?: string | null;
   editSignal?: number;
-  // Add a ROOT-level node (parent=null) — the toolbar "+ Add node" button.
-  onAddNode?: () => void;
+  emptyState?: ReactNode;
+  // Nodes the Item column width is measured from. The Proposed preview passes
+  // the LIVE nodes here so both modes share one geometry.
+  measureNodes?: SnapshotNode[];
   // Proposed-view READ-ONLY preview: no drag handle, no per-row action cluster,
   // no cell editing (Cells render static). Chevron expand/collapse still works.
   preview?: boolean;
@@ -121,7 +133,8 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
     onEdit,
     editingNode,
     editSignal,
-    onAddNode,
+    emptyState,
+    measureNodes,
     preview,
     proposedCell,
     movedNode,
@@ -173,9 +186,11 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
   // the right with no signifier. Toggled via data-overflow-* attributes the CSS
   // ::before/::after gradients key off (UX P1-3).
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [viewportWidth, setViewportWidth] = useState(0);
   const syncOverflow = useCallback(() => {
     const el = viewportRef.current;
     if (!el) return;
+    setViewportWidth((w) => (w === el.clientWidth ? w : el.clientWidth));
     const { left, right } = computeOverflowState({
       scrollLeft: el.scrollLeft,
       clientWidth: el.clientWidth,
@@ -221,20 +236,23 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
   // until a remount. Clamping degrades to "ghost at the end" instead.
   const ghostIndex = ghost ? Math.min(ghost.index, dataColumns.length) : null;
 
-  // Predictable per-type column widths (a user-resized width from the view wins).
-  // With table-layout:fixed + a horizontal-scroll viewport, the table grows as
-  // wide as its columns and the viewport scrolls — so a 16-column matrix stays
-  // fully reachable instead of being squeezed to fit (UX review D1/D3).
-  const colWidth = (c: SnapshotColumn): number => {
-    if (c.width) return c.width;
-    switch (c.type) {
-      case "number": return 104;
-      case "multiline-text": return 300;
-      case "single-select-split":
-      case "multi-select-split": return 184;
-      default: return 160;
-    }
-  };
+  // Widths follow content (lib/layout): Item fits its longest label, short
+  // types are fixed, long text shares the leftover up to a cap, and a filler
+  // column absorbs whatever remains so nothing stretches. Measured from
+  // `measureNodes` so Live and Proposed share one geometry.
+  const measureFrom = measureNodes ?? nodes;
+  const autoLabelWidth = useMemo(() => {
+    const all = buildVisibleRows(measureFrom, new Set());
+    return labelColumnWidth(all, (r) => nodeLabelText(r.node, labelColumn));
+  }, [measureFrom, labelColumn]);
+  const labelCol = labelColumn ? columns.find((c) => c.name === labelColumn) : undefined;
+  const layout = layoutColumns(
+    labelCol,
+    dataColumns,
+    autoLabelWidth,
+    viewportWidth,
+    ghostIndex !== null ? GHOST_WIDTH : 0,
+  );
 
   const handleDrop = (target: SnapshotNode, position: DropPosition) => {
     const src = dragged.current;
@@ -261,22 +279,6 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
     );
   };
 
-  // Root-level "+ Add node" affordance (parent=null). Shown for everyone, like
-  // Suggest column — a non-owner click files a CR. Reachable even with zero rows.
-  const rootAdd = onAddNode ? (
-    <div className="arbor-tree-toolbar">
-      <button
-        type="button"
-        className="arbor-add-node"
-        data-testid="add-root-node"
-        onClick={() => onAddNode()}
-      >
-        <PlusIcon size={14} />
-        <span>Add node</span>
-      </button>
-    </div>
-  ) : null;
-
   // The transient ghost header, rendered at `ghost.index` among the data
   // columns. One element, spliced in at ONE place, so the header can never
   // drift from the rows' pad cell (which uses the same index).
@@ -299,38 +301,27 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
     </th>
   ) : null;
 
-  if (rows.length === 0) {
-    return (
-      <>
-        {rootAdd}
-        <div className="arbor-empty" data-testid="empty-state">
-          No nodes yet.
-        </div>
-      </>
-    );
-  }
-
   return (
    <>
-   {rootAdd}
    <div
      className="arbor-table-viewport"
      data-testid="table-viewport"
      ref={viewportRef}
      onScroll={syncOverflow}
    >
-    <table className="arbor-tree" data-testid="tree-table">
+    <table className="arbor-tree" data-testid="tree-table" style={{ minWidth: layout.total }}>
       <colgroup>
-        <col className="arbor-col-label" />
+        <col className="arbor-col-label" style={{ width: layout.label }} />
         {dataColumns.map((c, i) => (
           <Fragment key={c.name}>
-            {ghostIndex === i && <col className="arbor-col-ghost" style={{ width: 180 }} />}
-            <col style={{ width: colWidth(c) }} />
+            {ghostIndex === i && <col className="arbor-col-ghost" style={{ width: GHOST_WIDTH }} />}
+            <col style={{ width: layout.data[i] }} />
           </Fragment>
         ))}
         {ghostIndex === dataColumns.length && (
-          <col className="arbor-col-ghost" style={{ width: 180 }} />
+          <col className="arbor-col-ghost" style={{ width: GHOST_WIDTH }} />
         )}
+        <col className="arbor-col-fill" />
       </colgroup>
       <thead>
         <tr>
@@ -472,6 +463,7 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
             </Fragment>
           ))}
           {ghostIndex === dataColumns.length && ghostHead}
+          <th className="arbor-fill-head" data-testid="col-fill" aria-hidden="true" />
         </tr>
       </thead>
       <tbody>
@@ -514,7 +506,14 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
         ))}
       </tbody>
     </table>
+    {rows.length === 0 && (
+      <div className="arbor-empty" data-testid="empty-state">
+        {emptyState ?? "No nodes yet."}
+      </div>
+    )}
    </div>
    </>
   );
 }
+
+const GHOST_WIDTH = 180;
