@@ -31,7 +31,6 @@ import { ChangeRequestPanel } from "./components/ChangeRequestPanel";
 import { GovernancePanel } from "./components/GovernancePanel";
 import { RolesModal } from "./components/RolesModal";
 import { AgentTokensModal } from "./components/AgentTokensModal";
-import { RequestRoleControl } from "./components/RequestRoleControl";
 import { BulkActionBar } from "./components/BulkActionBar";
 import { DraftReviewBar } from "./components/DraftReviewBar";
 import { DraftReviewModal, type DraftRow } from "./components/DraftReviewModal";
@@ -41,7 +40,10 @@ import { useCrSelection } from "./hooks/useCrSelection";
 import { TreeTable } from "./components/TreeTable";
 import { ColumnSettings } from "./components/ColumnConfig";
 import { uniqueField } from "./lib/columns";
-import { AgentDock } from "./components/AgentDock";
+import { AgentSidebar } from "./components/AgentSidebar";
+import { AccessPopover } from "./components/AccessPopover";
+import { SidePanel, loadPanelState, savePanelState, type SidePanelTab } from "./components/SidePanel";
+import { accessSummary } from "./lib/access";
 import { ImportExport } from "./components/ImportExport";
 import { SubscriptionControl, NotificationItem } from "./components/SubscriptionControl";
 import {
@@ -50,6 +52,9 @@ import {
   InboxIcon,
   LayoutIcon,
   PlusIcon,
+  PullRequestIcon,
+  ShieldIcon,
+  SparklesIcon,
 } from "./components/icons";
 import { MoreMenu, type MoreMenuItem } from "./components/MoreMenu";
 import { ToolbarPopover } from "./components/Popover";
@@ -166,12 +171,9 @@ function ConnectedShell({
       .then(setNotifications)
       .catch(() => setNotifications([]));
   }, [client, sheetName]);
-  // Activity / change-history feed: the ActivityPanel now owns its own fetching /
-  // keyset paging / filtering. The shell only (a) bumps a refreshKey so the panel
-  // re-fetches page 1 whenever the viewer (or anyone) mutates, and (b) records the
-  // loaded count + hasMore for the tab badge.
-  const [activityCount, setActivityCount] = useState(0);
-  const [activityHasMore, setActivityHasMore] = useState(false);
+  // Activity / change-history feed: the ActivityPanel owns its own fetching /
+  // keyset paging / filtering; the shell only bumps a refreshKey so the panel
+  // re-fetches page 1 whenever the viewer (or anyone) mutates.
   // Role management (Feature: roles): the catalog (+ per-viewer flags), the
   // viewer-relevant applications (admin sees pending; everyone sees their own),
   // and — for admins — the active grants. All refreshed with the snapshot.
@@ -404,9 +406,6 @@ function ConnectedShell({
     setEditingNode(node.name);
     setEditSignal((s) => s + 1);
   }, []);
-  // The agent is a floating chat widget (AgentDock) — a bubble bottom-right that
-  // opens a popup panel, so it never hogs a docked column: the table always keeps
-  // full width. Open/close + mounted-transcript state now live inside AgentDock.
   // Global Roles admin modal (admin-only, header-launched). Open/close lives here
   // so the header button toggles it and the modal renders only when open.
   const [rolesOpen, setRolesOpen] = useState(false);
@@ -415,10 +414,30 @@ function ConnectedShell({
   // button. Same header-launched, mounted-only-when-open shape as rolesOpen.
   const [agentTokensOpen, setAgentTokensOpen] = useState(false);
   // App bar / toolbar popovers: at most one open at a time.
-  const [openPopover, setOpenPopover] = useState<"view" | "saved" | "more" | null>(null);
+  const [openPopover, setOpenPopover] = useState<"view" | "saved" | "more" | "access" | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
   const [actAsOpen, setActAsOpen] = useState(false);
-  const [agentOpenSignal, setAgentOpenSignal] = useState(0);
+  // The right-side panel (Requests / Activity / Agent / Comments). Open state and
+  // tab are remembered for the browser session.
+  const [panel, setPanel] = useState(loadPanelState);
+  useEffect(() => savePanelState(panel.open, panel.tab), [panel]);
+  const openPanel = useCallback((tab: SidePanelTab) => setPanel({ open: true, tab }), []);
+  const togglePanel = useCallback(
+    (tab: SidePanelTab) => setPanel((p) => (p.open && p.tab === tab ? { ...p, open: false } : { open: true, tab })),
+    [],
+  );
+  // A CR to scroll to + highlight in the Requests tab (a cell's pending dot or an
+  // agent CR chip); the signal re-fires the jump even for the same CR.
+  const [focusedCr, setFocusedCr] = useState<string | null>(null);
+  const [crFocusSignal, setCrFocusSignal] = useState(0);
+  const focusCr = useCallback(
+    (name: string | null) => {
+      setFocusedCr(name);
+      setCrFocusSignal((n) => n + 1);
+      openPanel("requests");
+    },
+    [openPanel],
+  );
   // Ghost-column quick add (entry: hover "+" on ANY column header): the submit
   // derives the field key and lets the server default type/owner. `after` is
   // the column the new one goes immediately to the right of — a STORED position
@@ -635,11 +654,15 @@ function ConnectedShell({
   const openComments = useCallback(
     (node: string, column: string) => {
       const col = snap?.columns.find((c) => c.name === column);
-      setCommentCell({ node, column, label: col?.label ?? column });
+      const n = snap?.nodes.find((x) => x.name === node);
+      const lbl = n?.label;
+      const nodeLabel = (Array.isArray(lbl) ? lbl.join(", ") : lbl) || undefined;
+      setCommentCell({ node, column, label: col?.label ?? column, nodeLabel });
       setCommentThread([]);
       loadCommentThread(node, column);
+      openPanel("comments");
     },
-    [snap, loadCommentThread],
+    [snap, loadCommentThread, openPanel],
   );
   // Realtime (SSE): a signal is a dirty marker, so answer it with the same
   // refetches a local write would do — the snapshot for the cell glyphs, and
@@ -681,6 +704,33 @@ function ConnectedShell({
     setCommentCell(null);
     setCommentThread([]);
   }, []);
+  const closePanel = useCallback(() => {
+    setPanel((p) => ({ ...p, open: false }));
+    closeComments();
+  }, [closeComments]);
+  // Escape closes the panel unless something else claims it first: a cell
+  // editor or select dropdown (they preventDefault), a toolbar popover, a modal,
+  // or a text field outside the panel. Inside the panel its own handler runs.
+  useEffect(() => {
+    if (!panel.open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || openPopover) return;
+      if (document.querySelector(".arbor-modal-backdrop")) return;
+      const el = document.activeElement;
+      if (el instanceof HTMLElement && el.closest(".arbor-side-panel")) return;
+      if (el instanceof HTMLElement && el.matches("input, textarea, select, [contenteditable]")) return;
+      closePanel();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [panel.open, closePanel, openPopover]);
+  const openPending = useCallback(
+    (node: string, column: string) => {
+      const marks = snap?.nodes.find((x) => x.name === node)?.pending?.[column] ?? [];
+      focusCr(marks.find((m) => m.change_request)?.change_request ?? null);
+    },
+    [snap, focusCr],
+  );
   // Every comment write reloads the current cell's thread AND refetches the sheet
   // (the per-cell comment summary is snapshot-sourced). Guarded on commentCell so
   // a write never fires against a closed drawer.
@@ -844,6 +894,17 @@ function ConnectedShell({
   // ONLY the active one, but the content is unchanged from the old stacked
   // sections — every existing testid (cr-inbox, notification-inbox,
   // delegation-control, and their children) still renders, just inside a tab.
+  const crLabels = useMemo(() => {
+    const nodes = new Map((snap?.nodes ?? []).map((n) => [n.name, n.label]));
+    const cols = new Map((snap?.columns ?? []).map((c) => [c.name, c.label]));
+    return {
+      node: (id: string) => {
+        const l = nodes.get(id);
+        return (Array.isArray(l) ? l.join(", ") : l) || undefined;
+      },
+      column: (id: string) => cols.get(id),
+    };
+  }, [snap]);
   const crSlot = snap ? (
     <div className="arbor-cr-zone">
       {/* "Select all I can approve" is a PANEL HEADER control (SPEC P2), so it
@@ -887,6 +948,8 @@ function ConnectedShell({
               selected={crSelection.isSelected(cr.name)}
               onToggleSelect={(n) => crSelection.toggle(n)}
               processing={processingIds.includes(cr.name)}
+              focused={focusedCr === cr.name}
+              labels={crLabels}
             />
           ))
         )}
@@ -958,16 +1021,8 @@ function ConnectedShell({
   // its own empty state). The panel self-fetches/pages/filters; refreshKey re-runs
   // page 1 after a mutation, and onCount feeds the tab badge (count + hasMore).
   const activitySlot = snap ? (
-    <ActivityPanel
-      client={client}
-      sheet={sheetName}
-      refreshKey={activityRefreshKey}
-      onCount={(n, more) => {
-        setActivityCount(n);
-        setActivityHasMore(more);
-      }}
-    />
-  ) : null;
+    <ActivityPanel client={client} sheet={sheetName} refreshKey={activityRefreshKey} />
+) : null;
 
   // AUTH GATE render branch. Only a client that ACTUALLY exposes whoami is gated
   // (the public password build); a mocked/test client without the surface is a
@@ -994,6 +1049,7 @@ function ConnectedShell({
   const realUser = whoami.real_user ?? snap?.viewer?.real_user ?? null;
 
   const heading = sheetHeading(snap?.sheet.name ?? sheetName, snap?.sheet.title);
+  const access = snap ? accessSummary(snap) : null;
   const nodeCount = snap?.nodes.length ?? 0;
 
   const moreItems: MoreMenuItem[] = [];
@@ -1098,7 +1154,7 @@ function ConnectedShell({
           <button
             type="button"
             data-testid="empty-ask-agent"
-            onClick={() => setAgentOpenSignal((n) => n + 1)}
+            onClick={() => openPanel("agent")}
           >
             Ask the agent to draft rows
           </button>
@@ -1108,7 +1164,11 @@ function ConnectedShell({
   );
 
   return (
-    <main className="arbor-app arbor-sheet-page" data-view-mode={viewMode}>
+    <main
+      className="arbor-app arbor-sheet-page"
+      data-view-mode={viewMode}
+      data-panel-open={panel.open ? "true" : undefined}
+    >
       {impersonating && (
         <ImpersonationBar
           isAdmin={isAdmin}
@@ -1218,9 +1278,6 @@ function ConnectedShell({
                 void sheet.dispatch("unsubscribe", params).then(() => sheet.refetch())
               }
             />
-            {/* Self-service role requests; renders nothing when there is
-                nothing to request and no roles held. */}
-            <RequestRoleControl roles={roles} onApply={(p) => roleOp("applyForRole", p)} />
             <a className="arbor-ibtn" data-testid="nav-inbox" href="?inbox=1" title="Inbox">
               <InboxIcon size={16} />
               <span>Inbox</span>
@@ -1304,6 +1361,48 @@ function ConnectedShell({
             })}
           </div>
           <div className="arbor-appbar-spacer" />
+          <ToolbarPopover
+            testId="access-disclosure"
+            label={access?.label ?? ""}
+            icon={<ShieldIcon size={15} />}
+            className={`arbor-access${access?.ownsSheet ? " is-owner" : ""}`}
+            open={openPopover === "access"}
+            onOpenChange={(o) => setOpenPopover(o ? "access" : null)}
+          >
+            {access && (
+              <AccessPopover
+                snap={snap}
+                summary={access}
+                roles={roles}
+                onApplyRole={(p) => roleOp("applyForRole", p)}
+              />
+            )}
+          </ToolbarPopover>
+          <button
+            type="button"
+            className="arbor-tb-btn arbor-tb-outline"
+            data-testid="open-requests"
+            aria-pressed={panel.open && panel.tab === "requests"}
+            aria-label={`Requests${crs.length ? ` (${crs.length} open)` : ""}`}
+            title="Change requests, notifications, delegations"
+            onClick={() => togglePanel("requests")}
+          >
+            <PullRequestIcon size={15} />
+            <span className="arbor-tb-label">Requests</span>
+            {crs.length > 0 && <span className="arbor-soft-badge">{crs.length}</span>}
+          </button>
+          <button
+            type="button"
+            className="arbor-tb-btn arbor-tb-outline"
+            data-testid="open-agent"
+            aria-pressed={panel.open && panel.tab === "agent"}
+            aria-label="Ask agent"
+            title="Ask the sheet agent"
+            onClick={() => togglePanel("agent")}
+          >
+            <SparklesIcon size={15} />
+            <span className="arbor-tb-label">Ask agent</span>
+          </button>
           {preview ? (
             <>
               <span className="arbor-preview-msg" data-testid="proposed-message" role="status">
@@ -1376,6 +1475,7 @@ function ConnectedShell({
                 // itself withholds the glyph, so the drawer never opens there.
                 commentSummary={sheet.commentSummary}
                 onOpenComments={openComments}
+                onOpenPending={openPending}
                 isPendingMove={isPendingMove}
                 onCommitCell={commitCell}
                 onMove={move}
@@ -1402,7 +1502,11 @@ function ConnectedShell({
                 viewer has >=1 unsubmitted draft (owners commit directly and never
                 see it) and not in the read-only preview. */}
             {sheet.draftCount > 0 && !preview && (
-              <DraftReviewBar count={sheet.draftCount} onReview={() => setDraftReviewOpen(true)} />
+              <DraftReviewBar
+                count={sheet.draftCount}
+                approvers={Array.from(new Set(draftRows.map((d) => d.approver)))}
+                onReview={() => setDraftReviewOpen(true)}
+              />
             )}
             {editingColumn && (
               <div
@@ -1442,49 +1546,60 @@ function ConnectedShell({
                 </div>
               </div>
             )}
-            {/* ONE consolidated Governance panel replaces the three stacked
-                sections. Each tab renders the EXISTING inbox content unchanged. */}
-            <ErrorBoundary label="governance-panel">
-              <GovernancePanel
-                changeRequestCount={crs.length}
-                notificationCount={notifications.length}
-                delegationCount={delegationCount}
-                activityCount={activityCount}
-                activityHasMore={activityHasMore}
-                changeRequests={crSlot}
-                notifications={notificationSlot}
-                delegations={delegationSlot}
-                activity={activitySlot}
-              />
-            </ErrorBoundary>
           </section>
-          {/* Floating agent widget (extracted to AgentDock so App and SheetList
-              mount the SAME bubble/popup with identical stacking). Sheet-scoped
-              here: every observation refetches the grid. */}
-          <ErrorBoundary label="agent-dock-sheet">
-            <AgentDock
-              client={client}
-              sheet={sheetName}
-              onActionObserved={() => void sheet.refetch()}
-              openSignal={agentOpenSignal}
-            />
-          </ErrorBoundary>
-          {/* Comments (Feature: comments). A right-edge drawer pinned BELOW the
-              agent popup (z 40 vs 60) and above the table. Mounted only when a cell
-              is selected; inert (readOnly) in Proposed preview so the thread reads
-              but no composer/action fires. Every write reloads the thread + the
-              snapshot summary. */}
-          <ErrorBoundary label="comment-drawer" resetKeys={[commentCell?.node, commentCell?.column]}>
-            <CommentDrawer
-              open={commentCell !== null}
-              cell={commentCell}
-              comments={commentThread}
-              readOnly={preview}
-              onPost={postComment}
-              onResolve={resolveComment}
-              onReopen={reopenComment}
-              onDelete={deleteComment}
-              onClose={closeComments}
+          <ErrorBoundary label="side-panel">
+            <SidePanel
+              open={panel.open}
+              tab={panel.tab}
+              onTabChange={(tab) => setPanel({ open: true, tab })}
+              onClose={closePanel}
+              requestCount={crs.length}
+              requests={
+                <ErrorBoundary label="governance-panel">
+                  <GovernancePanel
+                    embedded
+                    changeRequestCount={crs.length}
+                    notificationCount={notifications.length}
+                    delegationCount={delegationCount}
+                    activityCount={0}
+                    changeRequests={crSlot}
+                    notifications={notificationSlot}
+                    delegations={delegationSlot}
+                    activity={null}
+                    selectTab="changeRequests"
+                    selectSignal={crFocusSignal}
+                  />
+                </ErrorBoundary>
+              }
+              activity={activitySlot}
+              agent={
+                <ErrorBoundary label="agent-sidebar">
+                  <AgentSidebar
+                    client={client}
+                    sheet={sheetName}
+                    onCrChip={(cr) => focusCr(cr)}
+                    onActionObserved={() => void sheet.refetch()}
+                  />
+                </ErrorBoundary>
+              }
+              comments={
+                commentCell ? (
+                  <ErrorBoundary label="comment-drawer" resetKeys={[commentCell.node, commentCell.column]}>
+                    <CommentDrawer
+                      embedded
+                      open
+                      cell={commentCell}
+                      comments={commentThread}
+                      readOnly={preview}
+                      onPost={postComment}
+                      onResolve={resolveComment}
+                      onReopen={reopenComment}
+                      onDelete={deleteComment}
+                      onClose={closeComments}
+                    />
+                  </ErrorBoundary>
+                ) : null
+              }
             />
           </ErrorBoundary>
           {/* Unified Sheet Settings modal (consolidates Process + Webhooks + per-

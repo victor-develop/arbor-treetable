@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotColumn, SnapshotNode } from "../api";
 import {
+  MORE_CHIP,
+  SUGGEST_BADGE,
+  fitPills,
+  headerWidth,
+  pillWidth,
+  selectColumnWidth,
   LABEL_MAX,
   LABEL_MIN,
   LONG_MAX,
@@ -76,7 +82,7 @@ describe("layoutColumns", () => {
     expect(out.label).toBe(300);
     expect(out.data).toEqual([222]);
   });
-  it("sizes select-split columns to their options", () => {
+  it("sizes select-split columns to their widest option", () => {
     const few = col({ type: "single-select-split", options: { groups: [{ label: "", options: ["P0", "P1"] }] } });
     const many = col({
       type: "single-select-split",
@@ -84,6 +90,68 @@ describe("layoutColumns", () => {
     });
     const [a, b] = layoutColumns(undefined, [few, many], 240, 0).data;
     expect(a).toBeLessThan(b);
+  });
+});
+
+describe("select columns", () => {
+  const sel = (options: string[], over: Partial<SnapshotColumn> = {}) =>
+    col({ type: "single-select-split", label: "S", options: { groups: [{ label: "", options }] }, ...over });
+
+  it("sizes from the longest option pill, not the sum of every option", () => {
+    const status = sel(["Not started", "In progress", "Blocked", "Done"]);
+    const longest = pillWidth("Not started");
+    expect(selectColumnWidth(status)).toBe(longest + 36);
+    expect(selectColumnWidth(sel(["Not started", "In progress", "Blocked", "Done", "A", "B"]))).toBe(
+      selectColumnWidth(status),
+    );
+    expect(selectColumnWidth(sel(["Not started", "Waiting on another team"]))).toBeGreaterThan(
+      selectColumnWidth(status),
+    );
+  });
+  it("multi-select keeps room for the +N chip", () => {
+    const opts = ["Not started", "Done"];
+    expect(selectColumnWidth(sel(opts, { type: "multi-select-split" }))).toBe(
+      selectColumnWidth(sel(opts)) + MORE_CHIP,
+    );
+  });
+  it("fitPills shows what fits and leaves room for +N", () => {
+    expect(fitPills([], 100)).toBe(0);
+    expect(fitPills(["a", "b"], 1000)).toBe(2);
+    expect(fitPills(["a long value", "another long one", "third"], pillWidth("a long value") + 10)).toBe(1);
+    expect(fitPills(["x".repeat(80)], 40)).toBe(1);
+  });
+});
+
+describe("header width", () => {
+  it("reserves room for the 'suggest' badge on columns the viewer can only suggest on", () => {
+    const editable = col({ label: "Priority", can_edit: true });
+    const suggest = col({ label: "Priority", can_edit: false });
+    const readOnly = col({ label: "Priority", can_edit: false, editable: false });
+    expect(headerWidth(suggest)).toBe(headerWidth(editable) + SUGGEST_BADGE);
+    expect(headerWidth(readOnly)).toBe(headerWidth(editable));
+  });
+  it("a narrow column grows to fit its header + badge", () => {
+    const p = col({ type: "single-select-split", label: "Priority", can_edit: false, options: { groups: [{ label: "", options: ["P0", "P1"] }] } });
+    const [w] = layoutColumns(undefined, [p], 240, 0).data;
+    expect(w).toBe(headerWidth(p));
+    expect(w).toBeGreaterThan(selectColumnWidth(p));
+  });
+});
+
+describe("dense roadmap at 1440", () => {
+  it("six columns (two selects) fit next to the Item column without horizontal scroll", () => {
+    const options = (o: string[]) => ({ groups: [{ label: "", options: o }] });
+    const cols = [
+      col({ label: "Status", type: "single-select-split", options: options(["Not started", "In progress", "Blocked", "Done"]) }),
+      col({ label: "Owner", type: "text", can_edit: false }),
+      col({ label: "Priority", type: "single-select-split", can_edit: false, options: options(["P0", "P1", "P2"]) }),
+      col({ label: "Due date", type: "text", can_edit: false }),
+      col({ label: "Estimate (d)", type: "number" }),
+      col({ label: "Notes", type: "multiline-text" }),
+    ];
+    const label = labelColumnWidth([row("Apple Pay / Google Pay", 2)], (r) => r.node.label ?? "");
+    const { total } = layoutColumns(undefined, cols, label, 1440);
+    expect(total).toBeLessThanOrEqual(1440);
   });
 });
 

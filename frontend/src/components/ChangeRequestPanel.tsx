@@ -4,7 +4,7 @@
 // requester-vs-approver role; Approve disables on first click to prevent a
 // double-replay (WEB_UI-089).
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Single source of truth for these shapes is api.ts; re-export so existing
 // imports `from "./components/ChangeRequestPanel"` keep working.
@@ -51,15 +51,26 @@ function humanize(raw: unknown): string {
 function fmtValue(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
   if (typeof v === "string") return v;
+  if (Array.isArray(v) && v.every((x) => typeof x === "string")) return v.length ? v.join(", ") : "—";
   return JSON.stringify(v);
 }
+
+// Optional id → display-name resolvers (the host knows the snapshot's labels).
+export type CrLabels = {
+  node?: (id: string) => string | undefined;
+  column?: (id: string) => string | undefined;
+};
 
 // The human-readable decision lead shown FIRST on the collapsed row (UX fix):
 // the single piece of information an approver needs — node · column → value —
 // instead of a truncated raw op string. The raw op string + CR hash are demoted
 // into the Details disclosure. Returns null when the payload carries nothing
 // decision-shaped (e.g. an unusual op) so the row falls back to the raw summary.
-function decisionLead(cr: ChangeRequestView): string | null {
+function decisionLead(cr: ChangeRequestView, labels?: CrLabels): string | null {
+  const nodeName = (raw: unknown) =>
+    (typeof raw === "string" && labels?.node?.(raw)) || humanize(raw);
+  const columnName = (raw: unknown) =>
+    (typeof raw === "string" && labels?.column?.(raw)) || humanize(raw);
   // Prefer the first change's payload for a batch; else the CR's own payload.
   // operation/target_kind travel with that same source (per-item for a batch).
   const items = cr.changes ?? [];
@@ -79,13 +90,13 @@ function decisionLead(cr: ChangeRequestView): string | null {
       const name = values
         ? values.name ?? values.label ?? values.title ?? Object.values(values).find((v) => typeof v === "string" && v)
         : undefined;
-      const dest = p.parent === undefined || p.parent === null ? "root" : humanize(p.parent);
+      const dest = p.parent === undefined || p.parent === null ? "root" : nodeName(p.parent);
       return typeof name === "string" && name
         ? `+ New node "${name}" under ${dest}`
         : `+ New node under ${dest}`;
     }
     if (op === "delete") {
-      const target = typeof node === "string" && node ? humanize(node) : "node";
+      const target = typeof node === "string" && node ? nodeName(node) : "node";
       return p.cascade ? `Delete ${target} (+ descendants)` : `Delete ${target}`;
     }
     // move falls through to the generic new_parent destination lead below.
@@ -99,12 +110,12 @@ function decisionLead(cr: ChangeRequestView): string | null {
   const label = p.label ?? patch?.label;
   const column = p.column ?? p.field;
   const parts: string[] = [];
-  if (typeof node === "string" && node) parts.push(humanize(node));
+  if (typeof node === "string" && node) parts.push(nodeName(node));
   if (typeof label === "string" && label) parts.push(label);
-  else if (typeof column === "string" && column) parts.push(humanize(column));
+  else if (typeof column === "string" && column) parts.push(columnName(column));
   // Structural move: lead with the destination parent instead of a value.
   if (p.new_parent !== undefined) {
-    const dest = p.new_parent === null ? "root" : humanize(p.new_parent);
+    const dest = p.new_parent === null ? "root" : nodeName(p.new_parent);
     if (parts.length === 0) return null;
     return `${parts.join(" · ")} → under ${dest}`;
   }
@@ -132,6 +143,8 @@ export function ChangeRequestPanel({
   selected = false,
   onToggleSelect,
   processing = false,
+  focused = false,
+  labels,
 }: {
   cr: ChangeRequestView;
   viewer: string;
@@ -142,6 +155,8 @@ export function ChangeRequestPanel({
   selected?: boolean;
   onToggleSelect?: (name: string, checked: boolean) => void;
   processing?: boolean;
+  focused?: boolean;
+  labels?: CrLabels;
 }): JSX.Element {
   const [acting, setActing] = useState(false);
   // Density (UX): each CR is a single-line row by default — checkbox · id · author
@@ -157,7 +172,11 @@ export function ChangeRequestPanel({
   const items = cr.changes ?? [];
   // Human-readable decision (UX fix): node · column → value, shown before any
   // truncation. The raw monospace op string + CR hash are demoted to Details.
-  const lead = decisionLead(cr);
+  const lead = decisionLead(cr, labels);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (focused) rootRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [focused]);
   const rawOp = rowSummary(cr);
 
   const guard = (fn: (name: string) => void) => () => {
@@ -179,8 +198,10 @@ export function ChangeRequestPanel({
 
   return (
     <div
-      className={`arbor-cr-panel${expanded ? " is-expanded" : ""}`}
+      ref={rootRef}
+      className={`arbor-cr-panel${expanded ? " is-expanded" : ""}${focused ? " is-focused" : ""}`}
       data-testid={`cr-panel-${cr.name}`}
+      data-focused={focused ? "true" : undefined}
       data-status={cr.status}
       data-processing={processing}
       data-expanded={expanded}

@@ -66,12 +66,12 @@ test("mobile — wide matrix (390×844, iPhone-ish)", async ({ page }) => {
   await open(page);
   await page.screenshot({ path: `${DIR}/mobile-390.png` });
   await page.screenshot({ path: `${DIR}/mobile-390-full.png`, fullPage: true });
-  // Table owns the screen by default (agent rail NOT open), then the FAB opens
-  // the agent drawer — proves the agent is reachable without covering the table.
-  const rail = page.locator(".arbor-rail");
-  await expect(rail).not.toHaveClass(/is-open/);
-  await page.getByTestId("agent-fab").click();
-  await expect(rail).toHaveClass(/is-open/);
+  // Table owns the screen by default (side panel closed), then "Ask agent" opens
+  // the agent tab — proves the agent is reachable without a docked column.
+  const panel = page.getByTestId("side-panel");
+  await expect(panel).toBeHidden();
+  await page.getByTestId("open-agent").click();
+  await expect(panel).toHaveAttribute("data-tab", "agent");
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${DIR}/mobile-390-agent-open.png` });
 });

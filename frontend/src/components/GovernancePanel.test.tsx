@@ -338,3 +338,54 @@ describe("GovernancePanel — zero counts hidden, compact when nothing is queued
     expect(screen.getByTestId("cr-inbox")).toBeInTheDocument();
   });
 });
+
+describe("GovernancePanel — embedded in the side panel's Requests tab", () => {
+  const embedded = (cr: number, extra: Partial<React.ComponentProps<typeof GovernancePanel>> = {}) =>
+    render(
+      <GovernancePanel
+        embedded
+        changeRequestCount={cr}
+        notificationCount={0}
+        delegationCount={0}
+        activityCount={0}
+        changeRequests={changeRequestsSlot}
+        notifications={notificationsSlot}
+        delegations={delegationsSlot}
+        activity={null}
+        {...extra}
+      />,
+    );
+
+  it("never collapses or goes compact: the active queue always shows", () => {
+    embedded(0);
+    const panel = screen.getByTestId("governance-panel");
+    expect(panel).toHaveAttribute("data-collapsed", "false");
+    expect(panel).toHaveAttribute("data-compact", "false");
+    expect(screen.queryByTestId("governance-empty")).toBeNull();
+    expect(screen.getByTestId("cr-inbox")).toBeInTheDocument();
+    // Activity is a side-panel tab of its own, not a sub-tab here.
+    expect(screen.queryByRole("tab", { name: /activity/i })).toBeNull();
+  });
+
+  it("a new selectSignal jumps to the requested sub-tab", () => {
+    const { rerender } = embedded(1);
+    fireEvent.click(screen.getByRole("tab", { name: /delegations/i }));
+    expect(screen.getByTestId("delegation-control")).toBeInTheDocument();
+    rerender(
+      <GovernancePanel
+        embedded
+        changeRequestCount={1}
+        notificationCount={0}
+        delegationCount={0}
+        activityCount={0}
+        changeRequests={changeRequestsSlot}
+        notifications={notificationsSlot}
+        delegations={delegationsSlot}
+        activity={null}
+        selectTab="changeRequests"
+        selectSignal={1}
+      />,
+    );
+    expect(screen.getByTestId("cr-inbox")).toBeInTheDocument();
+  });
+});

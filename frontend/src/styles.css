@@ -922,73 +922,6 @@ body {
   line-height: 1;
 }
 
-/* Split (segmented) control — Frappe toggle: gray track, white active pill. */
-.arbor-split {
-  display: inline-flex;
-  background: var(--surface-2);
-  border: 1px solid var(--outline-subtle);
-  border-radius: var(--r);
-  padding: 2px;
-  gap: 2px;
-}
-.arbor-cell:hover .arbor-split {
-  border-color: var(--outline);
-}
-.arbor-segment {
-  border: none !important;
-  background: none !important;
-  padding: 2px 9px !important;
-  cursor: pointer;
-  border-radius: var(--r-sm);
-  font-size: 12px;
-  color: var(--ink-muted);
-  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
-}
-.arbor-segment:hover:not(.is-active) {
-  color: var(--ink);
-}
-.arbor-segment.is-active {
-  background: var(--surface) !important;
-  color: var(--ink) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  border: 1px solid var(--outline) !important;
-  font-weight: 500;
-}
-.arbor-segment.is-unknown {
-  background: var(--amber-bg) !important;
-  color: var(--amber) !important;
-}
-/* Unset cells (no chosen segment — common on parent/aggregate rows) recede to a
-   quiet placeholder so they don't add a row of noisy empty toggles; the control
-   surfaces on hover. */
-/* At rest, an unset cell collapses to the same quiet em-dash placeholder used on
-   parent rows (no track, no option labels); the full toggle is revealed on hover
-   so empty state reads consistently across the whole STATUS column. */
-.arbor-split:not(:has(.is-active)) {
-  background: transparent;
-  border-color: transparent;
-  padding: 0;
-}
-.arbor-split:not(:has(.is-active)) .arbor-segment {
-  display: none;
-}
-.arbor-split:not(:has(.is-active))::before {
-  content: "—";
-  color: var(--ink-placeholder);
-}
-.arbor-cell:hover .arbor-split:not(:has(.is-active)) {
-  background: var(--surface-2);
-  border-color: var(--outline);
-  padding: 2px;
-}
-.arbor-cell:hover .arbor-split:not(:has(.is-active)) .arbor-segment {
-  display: inline-flex;
-  color: var(--ink-muted);
-}
-.arbor-cell:hover .arbor-split:not(:has(.is-active))::before {
-  content: none;
-}
-
 /* ----------------------------------------------------------------- banner -- */
 .arbor-banner {
   margin-top: 12px;
@@ -5510,10 +5443,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
 .arbor-app .arbor-comment-glyph:hover:not(:disabled) {
   background: var(--surface-2);
 }
-/* Unset select-split cells rest blank (the options still show on hover). */
-.arbor-split:not(:has(.is-active))::before {
-  content: "";
-}
 
 .arbor-sheet-page .arbor-empty {
   padding: 32px 24px 40px 46px;
@@ -5630,18 +5559,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
 .arbor-sheet-page .arbor-tree .arbor-cell.is-proposed {
   background: #fff3da;
 }
-.arbor-sheet-page .arbor-tree .arbor-split {
-  flex-wrap: nowrap;
-  padding: 2px;
-}
-.arbor-sheet-page .arbor-tree .arbor-segment {
-  height: 20px;
-  min-height: 0;
-  padding: 0 8px !important;
-  line-height: 18px;
-  white-space: nowrap;
-  font-size: 12px;
-}
 /* Header: label truncates; gear + "+" float on hover instead of taking width. */
 .arbor-sheet-page .arbor-tree thead th {
   position: sticky;
@@ -5708,4 +5625,781 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   width: auto;
   height: 26px;
   padding: 0 10px !important;
+}
+
+:root {
+  --purple: #6d28d9;
+  --purple-dot: #8b5cf6;
+  --purple-bg: #f4f0fe;
+  --purple-border: #dccffb;
+  --pending-bg: #fff6e6;
+  --pending-line: #f0a630;
+}
+
+/* Select pills. Tones: lib/pills.ts; widths: pillWidth in lib/layout.ts. */
+.arbor-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.arbor-pill {
+  --pill-bg: #f1f1f1;
+  --pill-fg: #3f3f46;
+  --pill-dot: #8a8a8a;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.arbor-pill > i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pill-dot);
+}
+.arbor-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arbor-pill[data-tone="blue"] { --pill-bg: #e8f1fd; --pill-fg: #1d4ed8; --pill-dot: #3b82f6; }
+.arbor-pill[data-tone="green"] { --pill-bg: #e6f6ec; --pill-fg: #166534; --pill-dot: #22a05a; }
+.arbor-pill[data-tone="amber"] { --pill-bg: #fdf1df; --pill-fg: #8a3c06; --pill-dot: #f59e0b; }
+.arbor-pill[data-tone="red"] { --pill-bg: #fde8e6; --pill-fg: #b42318; --pill-dot: #ef4444; }
+.arbor-pill[data-tone="purple"] { --pill-bg: #f1ebfd; --pill-fg: #6d28d9; --pill-dot: #8b5cf6; }
+.arbor-pill[data-tone="teal"] { --pill-bg: #e1f4f2; --pill-fg: #0f6b66; --pill-dot: #14b8a6; }
+.arbor-pill[data-tone="pink"] { --pill-bg: #fce8f3; --pill-fg: #a3195b; --pill-dot: #ec4899; }
+.arbor-pill.is-legacy {
+  box-shadow: inset 0 0 0 1px var(--amber-border);
+}
+.arbor-sheet-page .arbor-tree .arbor-cell-value:has(> .arbor-pills) {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+}
+.arbor-pill-more {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.arbor-split {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.arbor-app .arbor-select-trigger {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 26px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.arbor-app .arbor-select-trigger:hover:not(:disabled) {
+  background: transparent;
+}
+.arbor-sheet-page .arbor-tree .arbor-cell.is-select {
+  cursor: pointer;
+}
+
+/* The dropdown is portaled to <body> (outside .arbor-app), so it styles its own
+   buttons. */
+.arbor-select-pop {
+  z-index: 70;
+  max-width: 320px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-modal);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.arbor-select-head {
+  margin: -4px -4px 4px;
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid var(--outline-subtle);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--purple-bg);
+}
+.arbor-select-head-t {
+  font-weight: 600;
+  color: var(--purple);
+  font-size: 12.5px;
+}
+.arbor-select-head-s {
+  margin-top: 1px;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+}
+.arbor-select-filter {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--outline);
+  border-radius: var(--r-sm);
+  font: inherit;
+  outline: none;
+}
+.arbor-select-filter:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+.arbor-select-list {
+  position: relative;
+  max-height: 280px;
+  overflow-y: auto;
+  outline: none;
+}
+.arbor-select-group {
+  padding: 8px 8px 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-placeholder);
+}
+.arbor-select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.arbor-select-option.is-active {
+  background: var(--surface-2);
+}
+.arbor-select-list:focus-visible .arbor-select-option.is-active,
+.arbor-select-pop:focus-within .arbor-select-option.is-active {
+  box-shadow: inset 0 0 0 1px var(--outline-strong);
+}
+.arbor-select-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--outline-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: #fff;
+}
+.arbor-select-option.is-selected .arbor-select-check {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.arbor-select-tick {
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--ink-subtle);
+}
+.arbor-select-empty {
+  padding: 8px;
+  color: var(--ink-subtle);
+  font-size: 12.5px;
+}
+.arbor-select-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px -4px -4px;
+  padding: 4px;
+  border-top: 1px solid var(--outline-subtle);
+}
+.arbor-select-clear,
+.arbor-select-done {
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.arbor-select-done {
+  margin-left: auto;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 500;
+}
+.arbor-select-clear:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* Header "suggest" tag (width reserved by lib/layout SUGGEST_BADGE). */
+.arbor-sheet-page .arbor-col-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.arbor-sheet-page .arbor-col-title .arbor-col-head {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.arbor-col-suggest {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  height: 17px;
+  padding: 0 6px;
+  border: 1px solid var(--purple-border);
+  border-radius: 5px;
+  background: var(--purple-bg);
+  color: var(--purple);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: help;
+}
+.arbor-label-head .arbor-col-suggest {
+  display: inline-flex;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.arbor-sheet-page .arbor-tree .arbor-cell.is-suggest:hover {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.07) 0 6px,
+    rgba(139, 92, 246, 0) 6px 12px
+  );
+  box-shadow: inset 0 0 0 1px var(--purple-border);
+}
+.arbor-sheet-page .arbor-tree .arbor-suggest-hint {
+  position: absolute;
+  top: -5px;
+  right: 24px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--purple);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 13px;
+  pointer-events: none;
+}
+.arbor-sheet-page .arbor-tree .arbor-cell:hover .arbor-suggest-hint {
+  right: 24px;
+}
+.arbor-sheet-page .arbor-tree .arbor-cell.is-suggest:hover .arbor-suggest-hint {
+  color: var(--purple);
+}
+.arbor-sheet-page .arbor-tree tbody td:has(.arbor-cell.is-editing .arbor-suggest-label) {
+  overflow: visible;
+  z-index: 5;
+}
+.arbor-sheet-page .arbor-tree .arbor-suggest-label {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  z-index: 6;
+  padding: 2px 8px;
+  border: 1px solid var(--purple-border);
+  border-radius: 5px;
+  background: var(--purple-bg);
+  color: var(--purple);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+
+.arbor-sheet-page .arbor-tree td.is-pending {
+  background: var(--pending-bg);
+  box-shadow: inset 0 -2px 0 var(--pending-line);
+}
+.arbor-sheet-page .arbor-tree .arbor-label .arbor-cell[data-pending="true"] {
+  background: var(--pending-bg);
+}
+.arbor-sheet-page .arbor-tree .arbor-pending,
+.arbor-app .arbor-tree button.arbor-pending {
+  position: absolute;
+  top: 6px;
+  right: 3px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  min-height: 0;
+  height: 18px;
+  margin: 0;
+  padding: 0 5px;
+  border: 1px solid var(--amber-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--amber);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.arbor-app .arbor-tree button.arbor-pending:hover:not(:disabled) {
+  background: var(--amber-bg);
+  border-color: var(--pending-line);
+}
+.arbor-sheet-page .arbor-tree .arbor-pending:not([data-count]),
+.arbor-sheet-page .arbor-tree .arbor-pending[data-count="1"] {
+  background: var(--amber-bg);
+  font-size: 18px;
+  padding-bottom: 1px;
+}
+.arbor-sheet-page .arbor-tree .arbor-pending[data-count]:not([data-count="1"]) {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #fff;
+}
+/* The pending dot owns the right reserve; the comment glyph steps left of it. */
+.arbor-sheet-page .arbor-tree .arbor-cell[data-pending="true"] .arbor-comment-glyph {
+  right: 24px;
+}
+.arbor-sheet-page .arbor-tree .arbor-cell[data-pending="true"]:not(:hover) .arbor-comment-glyph:not([data-count]):not([data-unread]) {
+  opacity: 0;
+}
+
+.arbor-sheet-page .arbor-tree td.is-draft {
+  background: var(--purple-bg);
+  box-shadow: inset 0 -2px 0 var(--purple-dot);
+}
+.arbor-sheet-page .arbor-tree .arbor-cell.is-draft .arbor-cell-value {
+  text-decoration: none;
+}
+.arbor-sheet-page .arbor-tree .arbor-draft-marker {
+  flex: none;
+  margin-left: 2px;
+  border-color: var(--purple-border);
+  background: #fff;
+  color: var(--purple);
+}
+.arbor-draft-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--purple-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-2);
+  box-shadow: var(--shadow-modal);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.arbor-draft-bar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--purple-dot);
+}
+.arbor-draft-bar-label {
+  color: var(--purple);
+  font-weight: 600;
+}
+.arbor-draft-bar-to {
+  color: var(--ink-muted);
+}
+.arbor-app .arbor-draft-bar-review {
+  min-height: 0;
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--purple-dot);
+  color: #fff;
+  font-weight: 600;
+}
+.arbor-app .arbor-draft-bar-review:hover:not(:disabled) {
+  background: var(--purple);
+  filter: none;
+}
+
+/* Untitled placeholder: italic overhangs its advance width, and the value
+   span clips (ellipsis) — pad so the last glyph isn't cut ("Untitlea"). */
+.arbor-cell-empty.is-placeholder {
+  display: inline-block;
+  padding-right: 0.2em;
+}
+
+.arbor-tb-outline,
+.arbor-access > summary.arbor-tb-btn {
+  border: 1px solid var(--outline) !important;
+}
+.arbor-app .arbor-tb-outline {
+  min-height: 0;
+  background: var(--surface);
+}
+.arbor-app .arbor-tb-outline[aria-pressed="true"] {
+  background: var(--surface-2);
+  border-color: var(--outline-strong) !important;
+  color: var(--ink);
+}
+.arbor-access > summary {
+  color: var(--ink-2);
+}
+.arbor-access > summary svg:first-child {
+  color: var(--purple-dot);
+}
+.arbor-access.is-owner > summary svg:first-child {
+  color: var(--green);
+}
+.arbor-sheet-toolbar .arbor-access > .arbor-access-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 25;
+  width: 330px;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-modal);
+  font-size: 12.5px;
+  white-space: normal;
+}
+.arbor-access-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--outline-subtle);
+  color: var(--ink);
+}
+.arbor-access-who {
+  color: var(--ink-subtle);
+  font-size: 12px;
+}
+.arbor-access-sec {
+  padding: 10px 14px 4px;
+}
+.arbor-access-sec h4 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-subtle);
+}
+.arbor-access-sec h4.is-edit {
+  color: var(--green);
+}
+.arbor-access-sec h4.is-suggest {
+  color: var(--purple);
+}
+.arbor-access-sec p {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.arbor-access-sec b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.arbor-access-none {
+  color: var(--ink-subtle) !important;
+}
+.arbor-access-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--outline-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-muted);
+}
+.arbor-access-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.arbor-swatch {
+  flex: none;
+  width: 22px;
+  height: 13px;
+  border-radius: 3px;
+}
+.arbor-swatch.is-suggest {
+  border: 1px solid var(--purple-border);
+  background: repeating-linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0 3px, transparent 3px 6px);
+}
+.arbor-swatch.is-pending {
+  background: var(--pending-bg);
+  box-shadow: inset 0 -2px 0 var(--pending-line);
+}
+.arbor-swatch.is-draft {
+  background: var(--purple-bg);
+  box-shadow: inset 0 -2px 0 var(--purple-dot);
+}
+.arbor-access-role {
+  padding: 8px 14px 12px;
+  border-top: 1px solid var(--outline-subtle);
+}
+.arbor-access-role:empty {
+  display: none;
+}
+.arbor-access-role .arbor-role-request > summary {
+  cursor: pointer;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.arbor-access-role .arbor-role-request-body {
+  margin-top: 8px;
+}
+
+/* The right-side panel. ≥1440: pushes the grid (the grid scrolls, Item stays
+   sticky). Below: overlays the grid. */
+.arbor-sheet-page .arbor-body {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+}
+.arbor-sheet-page .arbor-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.arbor-side-panel {
+  flex: none;
+  box-sizing: border-box;
+  width: 380px;
+  height: calc(100vh - 101px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--outline);
+  position: sticky;
+  top: 0;
+}
+.arbor-side-panel[hidden] {
+  display: none;
+}
+@media (max-width: 1439px) {
+  .arbor-side-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 30;
+    box-shadow: -14px 0 40px rgba(15, 15, 15, 0.12);
+  }
+}
+.arbor-side-head {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 44px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--outline);
+  flex: none;
+}
+.arbor-side-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.arbor-app .arbor-side-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 0 8px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.arbor-app .arbor-side-tab:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+.arbor-app .arbor-side-tab.is-active {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+.arbor-app .arbor-side-close {
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+}
+.arbor-side-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.arbor-side-body[hidden] {
+  display: none;
+}
+.arbor-side-body.is-agent,
+.arbor-side-body.is-comments {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.arbor-side-body.is-agent[hidden] {
+  display: none;
+}
+.arbor-side-body.is-agent > .arbor-agent {
+  flex: 1;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.arbor-side-body .arbor-activity {
+  padding: 10px 12px 12px;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.arbor-side-body .arbor-activity-filters {
+  flex-wrap: wrap;
+}
+/* Requests tab: the governance panel without its card chrome; its sub-tabs
+   (change requests / notifications / delegations) read as a segmented filter. */
+.arbor-sheet-page .arbor-side-body .arbor-governance {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.arbor-side-body .arbor-governance-tabs {
+  gap: 4px;
+  padding: 10px 12px 6px;
+  border-bottom: none;
+  flex-wrap: wrap;
+}
+.arbor-app .arbor-side-body .arbor-governance-tab {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.arbor-app .arbor-side-body .arbor-governance-tab.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.arbor-app .arbor-side-body .arbor-governance-tab.is-active .arbor-count {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+}
+.arbor-side-body .arbor-governance-body {
+  padding: 0 12px 12px;
+}
+.arbor-side-body .arbor-governance-body .arbor-cr-inbox,
+.arbor-side-body .arbor-governance-body .arbor-notif-inbox,
+.arbor-side-body .arbor-governance-body .arbor-delegation {
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  max-height: none;
+}
+.arbor-side-body .arbor-cr-panel {
+  margin-bottom: 8px;
+  border: 1px solid var(--outline);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.arbor-side-body .arbor-cr-panel > header {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.arbor-side-body .arbor-cr-decision {
+  flex: 1 1 calc(100% - 28px);
+  white-space: normal;
+}
+.arbor-side-body .arbor-cr-by,
+.arbor-side-body .arbor-cr-approver-caption,
+.arbor-side-body .arbor-cr-panel [data-testid="cr-batch-count"] {
+  font-size: 12px;
+}
+.arbor-side-body .arbor-cr-expand {
+  margin-left: auto;
+}
+.arbor-side-body .arbor-cr-panel.is-focused {
+  border-color: var(--pending-line);
+  background: #fffbf3;
+  box-shadow: 0 0 0 3px rgba(240, 166, 48, 0.18);
+}
+.arbor-comment-drawer.is-embedded {
+  position: static;
+  width: auto;
+  flex: 1;
+  min-height: 0;
+  border-left: none;
+  box-shadow: none;
+}
+.arbor-comment-drawer.is-embedded .arbor-comment-drawer-head {
+  padding: 10px 14px;
+}
+.arbor-comment-drawer.is-embedded .arbor-comment-drawer-title {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+@media (min-width: 1440px) {
+  .arbor-sheet-page[data-panel-open="true"] .arbor-draft-bar {
+    left: calc(50% - 190px);
+  }
+}
+@media (max-width: 1359px) {
+  .arbor-sheet-toolbar .arbor-tb-label {
+    display: none;
+  }
 }

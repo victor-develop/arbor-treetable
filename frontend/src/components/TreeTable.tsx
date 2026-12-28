@@ -16,9 +16,9 @@ import {
 } from "react";
 import type { CellCommentSummary, SnapshotColumn, SnapshotNode } from "../api";
 import { buildVisibleRows, computeMove, type DropPosition } from "../lib/tree";
-import { labelColumnWidth, layoutColumns, nodeLabelText } from "../lib/layout";
+import { isSuggestOnly, labelColumnWidth, layoutColumns, nodeLabelText } from "../lib/layout";
 import { TreeRow } from "./TreeRow";
-import { GearIcon } from "./icons";
+import { GearIcon, PencilIcon } from "./icons";
 
 // Whether a horizontally-scrolling viewport is clipping content to the left
 // and/or right of the current scroll position. Pure + exported so the
@@ -60,6 +60,7 @@ export type TreeTableProps = {
   // Open the comment drawer for a cell. Threaded to the Cell glyph; omitted =>
   // no glyph (e.g. a client without comment endpoints).
   onOpenComments?: (node: string, column: string) => void;
+  onOpenPending?: (node: string, column: string) => void;
   isPendingMove: (node: string) => boolean;
   onCommitCell: (node: SnapshotNode, column: SnapshotColumn, value: unknown) => void;
   onMove: (params: { node: string; new_parent: string | null; after: string | null }) => void;
@@ -123,6 +124,7 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
     draftCell,
     commentSummary,
     onOpenComments,
+    onOpenPending,
     isPendingMove,
     onCommitCell,
     onMove,
@@ -204,7 +206,15 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
   useLayoutEffect(syncOverflow);
   useEffect(() => {
     window.addEventListener("resize", syncOverflow);
-    return () => window.removeEventListener("resize", syncOverflow);
+    // The side panel can narrow the grid without a window resize.
+    const el = viewportRef.current;
+    const ro =
+      el && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncOverflow()) : null;
+    if (el && ro) ro.observe(el);
+    return () => {
+      window.removeEventListener("resize", syncOverflow);
+      ro?.disconnect();
+    };
   }, [syncOverflow]);
 
   const rows = buildVisibleRows(nodes, collapsed);
@@ -326,7 +336,8 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
       <thead>
         <tr>
           <th className="arbor-label-head">
-            {labelColumn ? columns.find((c) => c.name === labelColumn)?.label : "Name"}
+            {labelColumn ? labelCol?.label : "Name"}
+            {labelCol && !preview && isSuggestOnly(labelCol) && <SuggestBadge column={labelCol} />}
             {createColumn && !ghost && dataColumns.length === 0 && (
               <button
                 type="button"
@@ -423,6 +434,7 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
                     ⠿
                   </span>
                 )}
+                <span className="arbor-col-title">
                 <span className="arbor-col-head">
                   {c.label}
                   {onColumnSettings && (
@@ -437,6 +449,8 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
                       <GearIcon size={14} />
                     </button>
                   )}
+                </span>
+                {!preview && isSuggestOnly(c) && <SuggestBadge column={c} />}
                 </span>
                 {/* Every data column gets its own "+": insert to the right of
                     THIS one. The anchor is always the column itself — on the
@@ -480,6 +494,8 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
             draftCell={draftCell}
             commentSummary={commentSummary}
             onOpenComments={onOpenComments}
+            onOpenPending={onOpenPending}
+            columnWidths={layout.data}
             pendingMove={isPendingMove(row.node.name)}
             onToggle={onToggle}
             onCommitCell={onCommitCell}
@@ -517,3 +533,23 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
 }
 
 const GHOST_WIDTH = 180;
+
+// Header tag on a column the viewer can only suggest on. Width is reserved by
+// lib/layout (SUGGEST_BADGE) whether or not it shows, so modes share geometry.
+function SuggestBadge({ column }: { column: SnapshotColumn }): JSX.Element {
+  const owner = column.column_owner;
+  return (
+    <span
+      className="arbor-col-suggest"
+      data-testid={`col-suggest-${column.field}`}
+      title={
+        owner
+          ? `Owned by ${owner}. Your changes here become suggestions that ${owner} approves.`
+          : "Your changes here become suggestions."
+      }
+    >
+      <PencilIcon size={10} />
+      suggest
+    </span>
+  );
+}

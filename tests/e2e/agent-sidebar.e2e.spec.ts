@@ -34,6 +34,8 @@ test.describe("agent sidebar (e2e)", () => {
   });
 
   async function ask(page: import("@playwright/test").Page, message: string) {
+    // The agent lives in the side panel's Agent tab.
+    if (!(await page.getByTestId("agent-input").isVisible())) await page.getByTestId("open-agent").click();
     await page.getByTestId("agent-input").fill(message);
     await page.getByTestId("agent-send").click();
   }
@@ -44,11 +46,9 @@ test.describe("agent sidebar (e2e)", () => {
     // The Re-Act loop makes several sequential LLM calls (read → mutate → final),
     // so allow generous time for the real provider before the summary appears.
     await expect(page.getByTestId("frame-final")).toBeVisible({ timeout: 60_000 });
-    // executed observation drives a snapshot refetch → the split-select cell shows
-    // "done" as the selected segment (col:status is single-select-split)
-    await expect(
-      splitCell(page, "X", "col:status").getByTestId("segment-done"),
-    ).toHaveAttribute("aria-checked", "true");
+    // executed observation drives a snapshot refetch → the select cell shows
+    // "done" as its pill (col:status is single-select-split)
+    await expect(splitCell(page, "X", "col:status").getByTestId("pill-done")).toBeVisible();
     // the agent reads first (getSheetSnapshot → observation outcome "read") then
     // mutates, so assert an EXECUTED observation is present in the feed.
     await expect(
