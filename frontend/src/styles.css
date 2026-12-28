@@ -6403,3 +6403,50 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
     display: none;
   }
 }
+
+/* Sheet-page notices float above the grid so a save never shifts the layout. */
+.arbor-banner.arbor-toast {
+  position: fixed;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 8px 8px 8px 14px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+}
+.arbor-toast .arbor-toast-msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arbor-app .arbor-toast .arbor-toast-action,
+.arbor-app .arbor-toast .arbor-toast-close {
+  min-height: 0;
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.arbor-app .arbor-toast .arbor-toast-action {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.arbor-app .arbor-toast .arbor-toast-close {
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0.7;
+}
+.arbor-app .arbor-toast .arbor-toast-action:hover,
+.arbor-app .arbor-toast .arbor-toast-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+  opacity: 1;
+}
