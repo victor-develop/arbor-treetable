@@ -2139,6 +2139,16 @@ def add_cell_comment(
     return _msg({"name": comment_name, "thread_root": thread_root, "mentions": mentions})
 
 
+def _column_spellings(repo, sheet: str, column: str) -> list[str]:
+    """Both ways a stored row may name this column (id and field key); older
+    comments were saved under whichever spelling the caller used."""
+    try:
+        col = repo.get_column(sheet, column)
+    except KeyError:
+        return [column]
+    return list({column, col.name, col.field})
+
+
 @app.get("/api/method/arbor.list_cell_comments")
 def list_cell_comments(
     request: Request, sheet: str, node: str, column: str, session: Session = Depends(get_db)
@@ -2153,7 +2163,7 @@ def list_cell_comments(
         .where(
             m.CellComment.sheet == sheet,
             m.CellComment.node == node,
-            m.CellComment.column == column,
+            m.CellComment.column.in_(_column_spellings(repo, sheet, column)),
             m.CellComment.deleted.is_(False),
         )
         .order_by(m.CellComment.creation.asc(), m.CellComment.name.asc())

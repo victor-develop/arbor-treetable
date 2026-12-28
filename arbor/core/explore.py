@@ -728,9 +728,14 @@ def visible_change_requests(
     a read-ACL decision.
     """
     readable = {c.name for c in _readable_columns(repo, sheet, actor)}
+    # A request may name its column by id or by field key (updateCell accepts
+    # both); resolve the key so a field-key suggestion is not dropped.
+    id_by_field = {c.field: c.name for c in repo.list_columns(sheet)}
 
     def visible(column: Optional[str]) -> bool:
-        return column is None or column in readable
+        if column is None:
+            return True
+        return column in readable or id_by_field.get(column) in readable
 
     out: list[dict[str, Any]] = []
     for row in rows:
