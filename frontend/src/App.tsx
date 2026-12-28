@@ -438,6 +438,17 @@ function ConnectedShell({
     },
     [openPanel],
   );
+
+  // Confirmations fade on their own; errors and conflicts wait to be dismissed.
+  const banner = sheet.banner;
+  const setBanner = sheet.setBanner;
+  useEffect(() => {
+    if (!banner) return;
+    const ms = banner.kind === "saved" ? 2500 : banner.kind === "suggested" ? 6000 : 0;
+    if (!ms) return;
+    const t = setTimeout(() => setBanner((cur) => (cur === banner ? null : cur)), ms);
+    return () => clearTimeout(t);
+  }, [banner, setBanner]);
   // Ghost-column quick add (entry: hover "+" on ANY column header): the submit
   // derives the field key and lets the server default type/owner. `after` is
   // the column the new one goes immediately to the right of — a STORED position
@@ -1438,15 +1449,32 @@ function ConnectedShell({
 
       {sheet.banner && (
         <div
-          className={`arbor-banner is-${sheet.banner.kind}`}
+          className={`arbor-banner arbor-toast is-${sheet.banner.kind}`}
           role={sheet.banner.kind === "error" ? "alert" : "status"}
           data-testid="banner"
           data-kind={sheet.banner.kind}
         >
-          {sheet.banner.message}
+          <span className="arbor-toast-msg">{sheet.banner.message}</span>
           {sheet.banner.change_request && (
-            <span data-testid="banner-cr"> ({sheet.banner.change_request})</span>
+            <button
+              type="button"
+              className="arbor-toast-action"
+              data-testid="banner-cr"
+              data-change-request={sheet.banner.change_request}
+              onClick={() => focusCr(sheet.banner?.change_request ?? null)}
+            >
+              View request
+            </button>
           )}
+          <button
+            type="button"
+            className="arbor-toast-close"
+            data-testid="banner-close"
+            aria-label="Dismiss"
+            onClick={() => sheet.setBanner(null)}
+          >
+            ×
+          </button>
         </div>
       )}
 
