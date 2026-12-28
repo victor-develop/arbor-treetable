@@ -101,7 +101,6 @@ describe("select columns", () => {
     const status = sel(["Not started", "In progress", "Blocked", "Done"]);
     const longest = pillWidth("Not started");
     expect(selectColumnWidth(status)).toBe(longest + 36);
-    // Adding short options doesn't widen it; one longer option does.
     expect(selectColumnWidth(sel(["Not started", "In progress", "Blocked", "Done", "A", "B"]))).toBe(
       selectColumnWidth(status),
     );
@@ -119,7 +118,6 @@ describe("select columns", () => {
     expect(fitPills([], 100)).toBe(0);
     expect(fitPills(["a", "b"], 1000)).toBe(2);
     expect(fitPills(["a long value", "another long one", "third"], pillWidth("a long value") + 10)).toBe(1);
-    // A single pill always shows, even if it has to truncate.
     expect(fitPills(["x".repeat(80)], 40)).toBe(1);
   });
 });

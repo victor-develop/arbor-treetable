@@ -12,7 +12,6 @@ describe("SelectSplitCell", () => {
     render(
       <SelectSplitCell type="single-select-split" value={["todo"]} options={statusOptions} canEdit onCommit={() => {}} />,
     );
-    // At rest: only the selected value, as a pill — no segment per option.
     expect(screen.getByTestId("pill-todo")).toBeInTheDocument();
     expect(screen.queryByTestId("select-option-doing")).toBeNull();
     open();
@@ -55,11 +54,9 @@ describe("SelectSplitCell", () => {
     );
     open();
     fireEvent.click(screen.getByTestId("select-option-backend"));
-    // Still open, nothing committed yet; the option reads as checked.
     expect(screen.getByTestId("select-dropdown")).toBeInTheDocument();
     expect(screen.getByTestId("select-option-backend")).toHaveAttribute("aria-selected", "true");
     expect(onCommit).not.toHaveBeenCalled();
-    // Outside click closes and commits.
     fireEvent.mouseDown(document.body);
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onCommit).toHaveBeenCalledWith(["urgent", "backend"]);
@@ -160,7 +157,6 @@ describe("SelectSplitCell", () => {
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     const list = screen.getByRole("listbox");
     expect(list).toHaveFocus();
-    // Opens on the current value ("todo"); two steps down is "done".
     expect(list.getAttribute("aria-activedescendant")).toBe(screen.getByTestId("select-option-todo").id);
     fireEvent.keyDown(list, { key: "ArrowDown" });
     fireEvent.keyDown(list, { key: "ArrowDown" });

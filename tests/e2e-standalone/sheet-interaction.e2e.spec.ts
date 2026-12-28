@@ -1,7 +1,3 @@
-// Sheet interaction (phase 2) against the real standalone server: a status
-// select is a pill + dropdown that commits (mouse and keyboard), another user's
-// suggestion shows as an amber pending cell whose dot opens the side panel on
-// that change request, and the panel's tabs all open and close.
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
@@ -61,7 +57,6 @@ test("select pill + dropdown, pending dot → Requests, and the side panel tabs"
   const statusCell = page.getByTestId(`row-${node}`).locator(`[data-column="${col("status")}"]`);
   await expect(statusCell.getByTestId("pill-Not started")).toBeVisible();
 
-  // Mouse: open, pick "In progress"; the server keeps it across a reload.
   await statusCell.getByTestId("select-trigger").click();
   const listbox = page.getByRole("listbox", { name: "Status" });
   await expect(listbox).toBeVisible();
@@ -73,7 +68,6 @@ test("select pill + dropdown, pending dot → Requests, and the side panel tabs"
   await page.reload();
   await expect(statusCell.getByTestId("pill-In progress")).toBeVisible();
 
-  // Keyboard: focus, ArrowDown opens on the current value, two down is "Done".
   await statusCell.getByTestId("select-trigger").focus();
   await page.keyboard.press("ArrowDown");
   await expect(listbox).toBeFocused();
@@ -83,7 +77,6 @@ test("select pill + dropdown, pending dot → Requests, and the side panel tabs"
   await expect(statusCell.getByTestId("pill-Done")).toBeVisible();
   await expect(statusCell.getByTestId("pill-Done")).toHaveAttribute("data-tone", "green");
 
-  // The Untitled placeholder is padded so its italic overhang isn't clipped.
   const placeholder = page.getByTestId(`label-${blank}`).getByText("Untitled");
   await expect(placeholder).toBeVisible();
   const ph = await placeholder.evaluate((el) => {
@@ -116,7 +109,6 @@ test("select pill + dropdown, pending dot → Requests, and the side panel tabs"
   await expect(dueCell).toContainText("2027-02-08");
   await expect(dueCell).not.toHaveClass(/is-pending/);
 
-  // Tabs: Activity, Agent; Escape closes; the toolbar reopens on Requests.
   await page.getByTestId("side-tab-activity").click();
   await expect(panel.getByTestId("side-body-activity")).toBeVisible();
   await page.getByTestId("side-tab-agent").click();
@@ -127,7 +119,6 @@ test("select pill + dropdown, pending dot → Requests, and the side panel tabs"
   await expect(panel).toHaveAttribute("data-tab", "requests");
   await expect(panel.getByTestId("governance-panel")).toBeVisible();
 
-  // A cell's comment affordance opens the Comments tab for that cell.
   await statusCell.hover();
   await statusCell.getByTestId("comment-glyph").click();
   await expect(panel).toHaveAttribute("data-tab", "comments");

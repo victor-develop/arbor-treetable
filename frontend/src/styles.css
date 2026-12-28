@@ -5627,7 +5627,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   padding: 0 10px !important;
 }
 
-/* ===================================================== sheet interaction == */
 :root {
   --purple: #6d28d9;
   --purple-dot: #8b5cf6;
@@ -5897,7 +5896,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   vertical-align: middle;
 }
 
-/* Suggest-only cells: hatched on hover + a "Suggest" tag; never resizes. */
 .arbor-sheet-page .arbor-tree .arbor-cell.is-suggest:hover {
   background: repeating-linear-gradient(
     135deg,
@@ -5926,7 +5924,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
 .arbor-sheet-page .arbor-tree .arbor-cell.is-suggest:hover .arbor-suggest-hint {
   color: var(--purple);
 }
-/* Editing a suggest-only cell: caption below says who approves. */
 .arbor-sheet-page .arbor-tree tbody td:has(.arbor-cell.is-editing .arbor-suggest-label) {
   overflow: visible;
   z-index: 5;
@@ -5948,7 +5945,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   pointer-events: none;
 }
 
-/* Pending change request: amber cell + count dot (a button to review it). */
 .arbor-sheet-page .arbor-tree td.is-pending {
   background: var(--pending-bg);
   box-shadow: inset 0 -2px 0 var(--pending-line);
@@ -6001,7 +5997,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   opacity: 0;
 }
 
-/* The viewer's own unsent drafts: purple. */
 .arbor-sheet-page .arbor-tree td.is-draft {
   background: var(--purple-bg);
   box-shadow: inset 0 -2px 0 var(--purple-dot);
@@ -6071,7 +6066,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   padding-right: 0.2em;
 }
 
-/* Toolbar buttons that open the access popover and the side panel. */
 .arbor-tb-outline,
 .arbor-access > summary.arbor-tb-btn {
   border: 1px solid var(--outline) !important;
@@ -6384,7 +6378,6 @@ th:hover .arbor-ghost-hover, .arbor-ghost-hover:focus-visible { opacity: 1; }
   background: #fffbf3;
   box-shadow: 0 0 0 3px rgba(240, 166, 48, 0.18);
 }
-/* Comments tab: the drawer flows inside the panel. */
 .arbor-comment-drawer.is-embedded {
   position: static;
   width: auto;

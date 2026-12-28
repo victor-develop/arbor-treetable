@@ -233,7 +233,6 @@ describe("Empty sheet", () => {
 describe("Zero counts are hidden", () => {
   it("the Requests button and governance tabs carry no '0' badges; the queue stays one click away", async () => {
     await renderSheet(loginAs("B"));
-    // Nothing queued: the toolbar button shows no count and the panel is closed.
     expect(screen.getByTestId("open-requests").querySelectorAll(".arbor-soft-badge")).toHaveLength(0);
     expect(screen.getByTestId("side-panel")).not.toBeVisible();
     fireEvent.click(screen.getByTestId("open-requests"));

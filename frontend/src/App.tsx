@@ -724,7 +724,6 @@ function ConnectedShell({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [panel.open, closePanel, openPopover]);
-  // The pending dot on a cell: open Requests on that cell's (first) open CR.
   const openPending = useCallback(
     (node: string, column: string) => {
       const marks = snap?.nodes.find((x) => x.name === node)?.pending?.[column] ?? [];
@@ -895,7 +894,6 @@ function ConnectedShell({
   // ONLY the active one, but the content is unchanged from the old stacked
   // sections — every existing testid (cr-inbox, notification-inbox,
   // delegation-control, and their children) still renders, just inside a tab.
-  // Names for CR cards instead of raw node / column ids.
   const crLabels = useMemo(() => {
     const nodes = new Map((snap?.nodes ?? []).map((n) => [n.name, n.label]));
     const cols = new Map((snap?.columns ?? []).map((c) => [c.name, c.label]));
@@ -1363,7 +1361,6 @@ function ConnectedShell({
             })}
           </div>
           <div className="arbor-appbar-spacer" />
-          {/* What the viewer edits directly vs. suggests, plus request-a-role. */}
           <ToolbarPopover
             testId="access-disclosure"
             label={access?.label ?? ""}

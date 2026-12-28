@@ -60,7 +60,6 @@ export type TreeTableProps = {
   // Open the comment drawer for a cell. Threaded to the Cell glyph; omitted =>
   // no glyph (e.g. a client without comment endpoints).
   onOpenComments?: (node: string, column: string) => void;
-  // Review a cell's pending change request(s) — the amber dot becomes a button.
   onOpenPending?: (node: string, column: string) => void;
   isPendingMove: (node: string) => boolean;
   onCommitCell: (node: SnapshotNode, column: SnapshotColumn, value: unknown) => void;

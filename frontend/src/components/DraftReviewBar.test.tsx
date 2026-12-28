@@ -1,5 +1,4 @@
 // Draft flow — DraftReviewBar contract. Shown only while draftCount > 0; clicking
-// "Review & send" opens the modal. Self-guards (renders nothing at 0).
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

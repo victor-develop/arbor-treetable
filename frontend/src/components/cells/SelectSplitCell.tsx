@@ -1,10 +1,3 @@
-// Select cell (single/multi-select-split). At rest the chosen value(s) show as
-// compact colored pills; clicking (or Enter/Space/ArrowDown) opens a dropdown of
-// the column's options — never hardcoded (WEB_UI-031). Single replaces and
-// closes; multi toggles checkboxes and commits once when the dropdown closes
-// (outside click, Escape, Tab, Done). Owned vs suggest routing is the caller's:
-// this component only reports the next array. a11y: a button with
-// aria-haspopup="listbox" opening a listbox of options (WEB_UI-035).
 
 import {
   Fragment,
@@ -76,8 +69,6 @@ export function SelectPill({
   );
 }
 
-// The resting display: one pill per value, an out-of-set value flagged as
-// legacy (WEB_UI-033), and a "+N" chip once `budget` px runs out.
 export function SelectPills({
   values,
   options,
@@ -120,7 +111,6 @@ export function SelectSplitCell({
   value: unknown;
   options?: SelectOptions | null;
   canEdit: boolean;
-  // Column label, for the dropdown's accessible name and suggest header.
   label?: string;
   // Who approves a suggestion here (the column owner), when known.
   approver?: string;

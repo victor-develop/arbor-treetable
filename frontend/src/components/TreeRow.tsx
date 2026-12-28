@@ -53,7 +53,6 @@ export function TreeRow({
   // Per-cell comment summary + drawer opener, threaded down to each Cell glyph.
   commentSummary?: (node: string, column: string) => CellCommentSummary | undefined;
   onOpenComments?: (node: string, column: string) => void;
-  // Review the pending change request(s) on a cell (the amber dot).
   onOpenPending?: (node: string, column: string) => void;
   // Rendered width of each data column (same order as the data columns).
   columnWidths?: number[];

@@ -71,7 +71,6 @@ export function Cell({
   // Open this cell's comment thread (drawer). When supplied AND the cell has a
   // comment summary (or the viewer may start a thread), a small glyph shows.
   onOpenComments?: () => void;
-  // Review this cell's pending change request(s); makes the pending dot a button.
   onOpenPending?: () => void;
   // Rendered column width (px), so multi-select pills know when to overflow.
   width?: number;
@@ -272,7 +271,6 @@ function PendingMarker({
   );
 }
 
-// Hover tag on a cell the viewer can only suggest on (hatched background in CSS).
 function SuggestHint(): JSX.Element {
   return (
     <span className="arbor-suggest-hint" aria-hidden title="Your change will be sent as a suggestion">
