@@ -70,7 +70,7 @@ describe("TreeTable render", () => {
       column_owner: "o",
       editors: [],
       // Editable, so no header "suggest" badge widens a column: this case pins
-      // the per-type widths.
+      // the per-type widths (the badge has its own case below).
       can_edit: true,
       ...over,
     });
@@ -96,6 +96,34 @@ describe("TreeTable render", () => {
     // A filler column absorbs leftover space; no data column stretches.
     expect(cols.at(-1)).toHaveClass("arbor-col-fill");
     expect((cols.at(-1) as HTMLElement).style.width).toBe("");
+  });
+
+  it("a suggest-only column shows the header badge and gets room for it (UX D3)", () => {
+    const base = loginAs("B").columns;
+    const priority = (can_edit: boolean) =>
+      ({
+        name: "pri",
+        field: "pri",
+        label: "Priority",
+        type: "single-select-split",
+        is_label: false,
+        column_owner: "o",
+        editors: [],
+        can_edit,
+        options: { groups: [{ label: "", options: ["P0", "P1"] }] },
+      }) as (typeof base)[number];
+    const widthOf = (can_edit: boolean) => {
+      const { container, unmount } = renderTable({ columns: [base[0], priority(can_edit)], labelColumn: base[0].name });
+      const w = (container.querySelectorAll("colgroup col")[1] as HTMLElement).style.width;
+      const badge = container.querySelector('[data-testid="col-suggest-pri"]');
+      unmount();
+      return { w: parseInt(w, 10), badge: !!badge };
+    };
+    const editable = widthOf(true);
+    const suggest = widthOf(false);
+    expect(editable.badge).toBe(false);
+    expect(suggest.badge).toBe(true);
+    expect(suggest.w).toBeGreaterThan(editable.w);
   });
 
   it("sizes the Item column from its longest label, clamped 240–380px", () => {

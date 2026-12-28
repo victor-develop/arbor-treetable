@@ -212,7 +212,8 @@ describe("Empty sheet", () => {
     fireEvent.click(screen.getByTestId("data-modal-close"));
 
     fireEvent.click(within(card).getByTestId("empty-ask-agent"));
-    expect(screen.getByTestId("agent-fab")).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("side-panel")).toBeVisible();
+    expect(screen.getByTestId("side-panel")).toHaveAttribute("data-tab", "agent");
 
     fireEvent.click(within(card).getByTestId("empty-add-row"));
     await waitFor(() =>
@@ -230,14 +231,15 @@ describe("Empty sheet", () => {
 });
 
 describe("Zero counts are hidden", () => {
-  it("the governance tabs carry no '0' badges and the panel stays compact when nothing is queued", async () => {
+  it("the Requests button and governance tabs carry no '0' badges; the queue stays one click away", async () => {
     await renderSheet(loginAs("B"));
+    // Nothing queued: the toolbar button shows no count and the panel is closed.
+    expect(screen.getByTestId("open-requests").querySelectorAll(".arbor-soft-badge")).toHaveLength(0);
+    expect(screen.getByTestId("side-panel")).not.toBeVisible();
+    fireEvent.click(screen.getByTestId("open-requests"));
     const panel = screen.getByTestId("governance-panel");
-    expect(panel).toHaveAttribute("data-compact", "true");
     expect(panel.querySelectorAll(".arbor-count")).toHaveLength(0);
-    expect(screen.queryByTestId("cr-inbox")).toBeNull();
-    // Still one click away.
-    fireEvent.click(screen.getByTestId("governance-tab-changeRequests"));
     expect(screen.getByTestId("cr-inbox")).toBeInTheDocument();
+    expect(screen.getByTestId("cr-inbox-empty")).toBeInTheDocument();
   });
 });

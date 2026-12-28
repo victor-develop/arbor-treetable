@@ -16,6 +16,9 @@ import {
 import { SelectPills, SelectSplitCell, selectedValues } from "./SelectSplitCell";
 import { PencilIcon } from "../icons";
 
+const isSelect = (c: SnapshotColumn) =>
+  c.type === "single-select-split" || c.type === "multi-select-split";
+
 export function Cell({
   column,
   value,
@@ -29,6 +32,8 @@ export function Cell({
   placeholder,
   comments,
   onOpenComments,
+  onOpenPending,
+  width,
   onCommit,
 }: {
   column: SnapshotColumn;
@@ -66,6 +71,10 @@ export function Cell({
   // Open this cell's comment thread (drawer). When supplied AND the cell has a
   // comment summary (or the viewer may start a thread), a small glyph shows.
   onOpenComments?: () => void;
+  // Review this cell's pending change request(s); makes the pending dot a button.
+  onOpenPending?: () => void;
+  // Rendered column width (px), so multi-select pills know when to overflow.
+  width?: number;
   // Called only when the committed value differs from `value` (no-op guard).
   onCommit: (next: unknown) => void;
 }): JSX.Element {
@@ -84,9 +93,12 @@ export function Cell({
       <CommentGlyph summary={comments} onOpen={onOpenComments} />
     ) : null;
 
-  const isSelect = column.type === "single-select-split" || column.type === "multi-select-split";
-  const staticValue = isSelect ? (
-    <SelectPills values={selectedValues(value)} options={column.options} />
+  const pendingMarker = pending ? (
+    <PendingMarker count={pendingCount} title={pendingTitle} onOpen={onOpenPending} />
+  ) : null;
+  const pillBudget = width ? width - 36 : undefined;
+  const staticValue = isSelect(column) ? (
+    <SelectPills values={selectedValues(value)} options={column.options} budget={pillBudget} />
   ) : (
     renderStatic(value)
   );
@@ -115,16 +127,7 @@ export function Cell({
       >
         <span className="arbor-cell-value">{isEmpty(value) ? emptyText : staticValue}</span>
         {proposed && <ProposedMarker />}
-        {pending && (
-          <span
-            className="arbor-pending"
-            data-testid="pending-marker"
-            data-count={pendingCount && pendingCount > 0 ? pendingCount : undefined}
-            title={pendingTitle ?? "Suggestion pending"}
-          >
-            {pendingCount && pendingCount > 1 ? pendingCount : "•"}
-          </span>
-        )}
+        {pendingMarker}
       </div>
     );
   }
@@ -144,7 +147,7 @@ export function Cell({
   if (column.type === "single-select-split" || column.type === "multi-select-split") {
     return (
       <div
-        className={`arbor-cell is-select${draft ? " is-draft" : ""}`}
+        className={`arbor-cell is-select ${canEdit ? "is-editable" : "is-suggest"}${draft ? " is-draft" : ""}`}
         data-testid="cell"
         data-mode={canEdit ? "edit" : "suggest"}
         data-pending={pending ? "true" : undefined}
@@ -157,9 +160,12 @@ export function Cell({
           canEdit={canEdit}
           label={column.label}
           approver={column.column_owner || undefined}
+          budget={pillBudget}
           onCommit={(arr) => commitIfChanged(arr)}
         />
         {draft && <DraftMarker />}
+        {!canEdit && <SuggestHint />}
+        {pendingMarker}
         {glyph}
       </div>
     );
@@ -171,8 +177,7 @@ export function Cell({
       value={value}
       canEdit={canEdit}
       pending={pending}
-      pendingTitle={pendingTitle}
-      pendingCount={pendingCount}
+      pendingMarker={pendingMarker}
       isDraft={draft}
       startEditing={startEditing}
       emptyText={emptyText}
@@ -224,6 +229,58 @@ function CommentGlyph({
   );
 }
 
+// The amber pending-change dot (count when >1). With `onOpen` it is a button
+// that opens the change request for review instead of entering the editor.
+function PendingMarker({
+  count,
+  title,
+  onOpen,
+}: {
+  count?: number;
+  title?: string;
+  onOpen?: () => void;
+}): JSX.Element {
+  const label = count && count > 1 ? String(count) : "•";
+  const tip = title ?? "Suggestion pending";
+  if (!onOpen) {
+    return (
+      <span
+        className="arbor-pending"
+        data-testid="pending-marker"
+        data-count={count && count > 0 ? count : undefined}
+        title={tip}
+      >
+        {label}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="arbor-pending"
+      data-testid="pending-marker"
+      data-count={count && count > 0 ? count : undefined}
+      title={`${tip} — click to review`}
+      aria-label={`${count && count > 1 ? count : 1} pending change${count && count > 1 ? "s" : ""} — review`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+// Hover tag on a cell the viewer can only suggest on (hatched background in CSS).
+function SuggestHint(): JSX.Element {
+  return (
+    <span className="arbor-suggest-hint" aria-hidden title="Your change will be sent as a suggestion">
+      Suggest
+    </span>
+  );
+}
+
 // Draft flow — the "unsaved draft" marker: a small amber "draft" chip rendered
 // on a cell carrying an unsubmitted local draft. Deliberately a WORD (not the
 // pending-approval dot) so the two states never read as the same thing.
@@ -264,8 +321,7 @@ function TextLikeCell({
   value,
   canEdit,
   pending,
-  pendingTitle,
-  pendingCount,
+  pendingMarker,
   isDraft,
   startEditing,
   emptyText,
@@ -277,8 +333,7 @@ function TextLikeCell({
   canEdit: boolean;
   emptyText: JSX.Element | null;
   pending?: boolean;
-  pendingTitle?: string;
-  pendingCount?: number;
+  pendingMarker?: JSX.Element | null;
   isDraft?: boolean;
   startEditing?: number;
   // The (already gated) comment glyph node — rendered in the non-editing view
@@ -362,20 +417,9 @@ function TextLikeCell({
             <PencilIcon size={13} />
           </span>
         ) : (
-          <span className="arbor-suggest-hint" aria-hidden title="Click to suggest a change">
-            <PencilIcon size={13} />
-          </span>
+          <SuggestHint />
         )}
-        {pending && (
-          <span
-            className="arbor-pending"
-            data-testid="pending-marker"
-            data-count={pendingCount && pendingCount > 0 ? pendingCount : undefined}
-            title={pendingTitle ?? "Suggestion pending"}
-          >
-            {pendingCount && pendingCount > 1 ? pendingCount : "•"}
-          </span>
-        )}
+        {pendingMarker}
         {commentGlyph}
       </div>
     );
@@ -413,7 +457,13 @@ function TextLikeCell({
           {...common}
         />
       )}
-      {!canEdit && <span className="arbor-suggest-label">Suggest a change</span>}
+      {!canEdit && (
+        <span className="arbor-suggest-label" data-testid="suggest-caption">
+          {column.column_owner
+            ? `${column.column_owner} approves · sent as a suggestion`
+            : "Your change will be sent as a suggestion"}
+        </span>
+      )}
       {invalid && (
         <span className="arbor-invalid" data-testid="invalid-hint" role="alert">
           Not a valid number
