@@ -69,7 +69,9 @@ describe("TreeTable render", () => {
       is_label: false,
       column_owner: "o",
       editors: [],
-      can_edit: false,
+      // Editable, so no header "suggest" badge widens a column: this case pins
+      // the per-type widths.
+      can_edit: true,
       ...over,
     });
     const columns = [
@@ -87,8 +89,8 @@ describe("TreeTable render", () => {
     const widthOf = (i: number) => (cols[i] as HTMLElement).style.width;
     expect(widthOf(1)).toBe("180px");
     expect(widthOf(2)).toBe("112px");
-    expect(widthOf(3)).toBe("120px"); // single-select-split (no options → minimum)
-    expect(widthOf(4)).toBe("120px"); // multi-select-split (no options → minimum)
+    expect(widthOf(3)).toBe("88px"); // single-select-split (no options → minimum)
+    expect(widthOf(4)).toBe("88px"); // multi-select-split (no options → minimum)
     expect(widthOf(5)).toBe("240px"); // multiline-text: leftover space, floored at 240
     expect(widthOf(6)).toBe("277px"); // explicit user width wins
     // A filler column absorbs leftover space; no data column stretches.

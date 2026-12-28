@@ -13,7 +13,7 @@ import {
   normalizeValue,
   valuesEqual,
 } from "../../lib/cells";
-import { SelectSplitCell } from "./SelectSplitCell";
+import { SelectPills, SelectSplitCell, selectedValues } from "./SelectSplitCell";
 import { PencilIcon } from "../icons";
 
 export function Cell({
@@ -84,6 +84,14 @@ export function Cell({
       <CommentGlyph summary={comments} onOpen={onOpenComments} />
     ) : null;
 
+  const isSelect = column.type === "single-select-split" || column.type === "multi-select-split";
+  const staticValue = isSelect ? (
+    <SelectPills values={selectedValues(value)} options={column.options} />
+  ) : (
+    renderStatic(value)
+  );
+  const isEmpty = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
+
   const commitIfChanged = (next: unknown) => {
     const normalized = normalizeValue(column.type, next);
     if (valuesEqual(normalized, value)) return; // WEB_UI-018
@@ -105,9 +113,7 @@ export function Cell({
         data-pending={pending ? "true" : undefined}
         title={proposed ? "Proposed value" : undefined}
       >
-        <span className="arbor-cell-value">
-          {renderStatic(value) || emptyText}
-        </span>
+        <span className="arbor-cell-value">{isEmpty(value) ? emptyText : staticValue}</span>
         {proposed && <ProposedMarker />}
         {pending && (
           <span
@@ -130,7 +136,7 @@ export function Cell({
         data-testid="cell"
         data-mode="readonly"
       >
-        {renderStatic(value) || emptyText}
+        <span className="arbor-cell-value">{isEmpty(value) ? emptyText : staticValue}</span>
       </div>
     );
   }
@@ -138,7 +144,7 @@ export function Cell({
   if (column.type === "single-select-split" || column.type === "multi-select-split") {
     return (
       <div
-        className={`arbor-cell${draft ? " is-draft" : ""}`}
+        className={`arbor-cell is-select${draft ? " is-draft" : ""}`}
         data-testid="cell"
         data-mode={canEdit ? "edit" : "suggest"}
         data-pending={pending ? "true" : undefined}
@@ -149,6 +155,8 @@ export function Cell({
           value={value}
           options={column.options}
           canEdit={canEdit}
+          label={column.label}
+          approver={column.column_owner || undefined}
           onCommit={(arr) => commitIfChanged(arr)}
         />
         {draft && <DraftMarker />}

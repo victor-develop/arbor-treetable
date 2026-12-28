@@ -66,27 +66,70 @@ export function labelColumnWidth(rows: TreeRow[], labelOf: (row: TreeRow) => str
   return clamp(GUTTER + CHEVRON + widest + LABEL_CHROME, LABEL_MIN, LABEL_MAX);
 }
 
-// Select-split cells still draw every option as a segment, so size the column
-// to the segmented control (phase 2 turns these into a single pill).
-function splitWidth(c: SnapshotColumn): number {
+// Select cells render the chosen value as a pill: text at 12px plus padding,
+// the tone dot and its gap. Keep in sync with .arbor-pill in styles.css.
+export function pillWidth(text: string): number {
+  return textWidth(text, 12) + 27;
+}
+// Horizontal chrome around a cell's content: td padding (2 × 10) plus the
+// cell box's right reserve for the pending dot / comment glyph.
+const CELL_CHROME = 36;
+// Room for a multi-select's "+N" overflow chip next to the first pill.
+export const MORE_CHIP = 32;
+
+// A select column only needs room for its widest single pill (the value shown
+// at rest), not the whole option list; multi adds room for the "+N" chip.
+export function selectColumnWidth(c: SnapshotColumn): number {
   const opts = flattenOptions(c.options);
-  const segments = opts.reduce((n, o) => n + textWidth(o, 12) + 20, 0);
-  return clamp(segments + 8 + 24, 120, 440);
+  const widest = opts.reduce((w, o) => Math.max(w, pillWidth(o)), 0);
+  const more = c.type === "multi-select-split" ? MORE_CHIP : 0;
+  return clamp(widest + CELL_CHROME + more, 88, 280);
+}
+
+// Can the viewer only suggest on this column? Mode-independent, so Live and
+// Proposed reserve the same header room.
+export function isSuggestOnly(c: SnapshotColumn): boolean {
+  return !c.can_edit && c.editable !== false;
+}
+
+// The header must fit its label (12px semibold) plus the "suggest" badge when
+// the viewer can only suggest there.
+export const SUGGEST_BADGE = 64;
+export function headerWidth(c: SnapshotColumn): number {
+  const label = Math.ceil(textWidth(c.label ?? "", 12) * 1.06);
+  return label + 24 + (isSuggestOnly(c) ? SUGGEST_BADGE : 0);
 }
 
 // Fixed width for short typed columns; null = long text (takes leftover space).
 export function fixedColumnWidth(c: SnapshotColumn): number | null {
+  let w: number;
   switch (c.type) {
     case "number":
-      return 112;
+      w = 112;
+      break;
     case "single-select-split":
     case "multi-select-split":
-      return splitWidth(c);
+      w = selectColumnWidth(c);
+      break;
     case "multiline-text":
       return null;
     default:
-      return 180;
+      w = 180;
   }
+  return Math.max(w, headerWidth(c));
+}
+
+// How many of `values` fit as pills in `budget` px, reserving room for a "+N"
+// chip when some are left over. At least one pill always shows (it truncates).
+export function fitPills(values: string[], budget: number): number {
+  let used = 0;
+  for (let i = 0; i < values.length; i++) {
+    const w = pillWidth(values[i]) + (i > 0 ? 4 : 0);
+    const reserve = i < values.length - 1 ? MORE_CHIP : 0;
+    if (i > 0 && used + w + reserve > budget) return i;
+    used += w;
+  }
+  return values.length;
 }
 
 export type ColumnLayout = {
