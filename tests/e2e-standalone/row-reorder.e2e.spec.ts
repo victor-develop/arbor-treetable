@@ -1,7 +1,3 @@
-// Row drag-to-reorder on the standalone backend. Regression anchor: moveNode
-// returned "executed" + "Saved" but the standalone repo ignored `after`, so the
-// row snapped back and the order never changed, even after a reload.
-
 import { expect, test, type Page } from "@playwright/test";
 
 const USER = "reorder.e2e@example.com";
@@ -36,7 +32,6 @@ test("dragging a row reorders it, and the order survives a reload", async ({ pag
   }
   const [a, b, c] = await rowOrder(page);
 
-  // first → after last
   await dragRow(page, a, c, 0.85);
   await expect(page.getByTestId("banner")).toContainText("Saved");
   await expect.poll(() => rowOrder(page)).toEqual([b, c, a]);
