@@ -117,6 +117,9 @@ class Node(NamedRow, Base):
     parent: Mapped[Optional[str]] = mapped_column(sa.String(140), default=None)  # None = root
     lft: Mapped[int] = mapped_column(sa.Integer, default=0)
     rgt: Mapped[int] = mapped_column(sa.Integer, default=0)
+    # Sibling order under ``parent``. Rows from before this field existed all
+    # carry 0 and fall back to ``creation`` order (see _rebuild_nested_set).
+    idx: Mapped[int] = mapped_column(sa.Integer, default=0, server_default="0", nullable=False)
 
 
 class Column(NamedRow, Base):

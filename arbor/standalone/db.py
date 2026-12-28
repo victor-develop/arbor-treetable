@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from .models import Base
@@ -49,9 +49,29 @@ def make_engine(url: Optional[str] = None, echo: bool = False) -> Engine:
 def create_all(engine: Engine) -> None:
     """Idempotent schema bootstrap: create every ``models`` table that does not
     exist yet. Called once at service startup (there is no separate migration
-    step in the standalone lane; additive column changes ship as new tables or
-    an explicit ALTER in the deploy notes)."""
+    step in the standalone lane), then add any column listed in
+    ``_ADDITIVE_COLUMNS`` that an existing table is missing."""
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
+
+
+# Columns added to tables that already exist in deployed databases. create_all
+# never alters an existing table, so each entry is added here on startup if
+# missing. Names are fixed literals (never user input).
+_ADDITIVE_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("nodes", "idx", "INTEGER NOT NULL DEFAULT 0"),
+)
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    insp = inspect(engine)
+    for table, column, ddl in _ADDITIVE_COLUMNS:
+        if not insp.has_table(table):
+            continue
+        if column in {c["name"] for c in insp.get_columns(table)}:
+            continue
+        with engine.begin() as conn:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
