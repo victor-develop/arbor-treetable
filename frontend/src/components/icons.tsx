@@ -144,7 +144,6 @@ export function LayoutIcon(props: IconProps): JSX.Element {
   );
 }
 
-// Density glyphs: tight / regular / wrapped lines.
 export function DensityIcon({ density, ...props }: IconProps & { density: "compact" | "comfortable" | "expand" }): JSX.Element {
   return (
     <Svg {...props}>

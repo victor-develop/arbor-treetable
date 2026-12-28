@@ -48,7 +48,6 @@ export function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
 }
 
-// A node's label as display text; "" when it has none.
 export function nodeLabelText(node: SnapshotNode, labelColumn: string | null): string {
   const v = labelColumn ? (node.values[labelColumn] ?? node.label) : node.label;
   if (v == null) return "";

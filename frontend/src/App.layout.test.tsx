@@ -1,6 +1,3 @@
-// Sheet page layout (redesign phase 1): app bar title, one-at-a-time toolbar
-// popovers, the read-only Proposed toolbar with Live's exact grid geometry,
-// "Untitled" rows, blank empty cells, the empty-sheet card, and zero-count hiding.
 
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -76,10 +73,8 @@ describe("Toolbar popovers — one at a time", () => {
     await renderSheet(loginAs("B"));
     fireEvent.click(trigger("view-disclosure"));
     expect(isOpen("view-disclosure")).toBe(true);
-    // Inside the panel: stays open.
     fireEvent.mouseDown(screen.getByTestId("view-disclosure").querySelector(".arbor-view-menu")!);
     expect(isOpen("view-disclosure")).toBe(true);
-    // On the grid: closes.
     fireEvent.mouseDown(screen.getByTestId("tree-table"));
     expect(isOpen("view-disclosure")).toBe(false);
   });
@@ -208,7 +203,6 @@ describe("Empty sheet", () => {
   it("shows a small card under the header row with the first-row, import and agent actions", async () => {
     const { calls } = await renderSheet(empty());
     const card = screen.getByTestId("empty-sheet");
-    // Under the header row: the table (with its header) still renders.
     expect(screen.getByTestId("tree-table").querySelector("thead")).not.toBeNull();
     expect(screen.getByTestId("empty-state")).toContainElement(card);
 

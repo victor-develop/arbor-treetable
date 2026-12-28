@@ -996,7 +996,6 @@ function ConnectedShell({
   const heading = sheetHeading(snap?.sheet.name ?? sheetName, snap?.sheet.title);
   const nodeCount = snap?.nodes.length ?? 0;
 
-  // ⋯ menu: occasional sheet / account / admin actions.
   const moreItems: MoreMenuItem[] = [];
   if (canConfigProcess) {
     moreItems.push({
@@ -1076,7 +1075,6 @@ function ConnectedShell({
     </ErrorBoundary>
   ) : null;
 
-  // Zero nodes: a small card under the header row instead of a blank grid.
   const emptySheet = (
     <div className="arbor-empty-card" data-testid="empty-sheet">
       <h3>This sheet has no rows yet</h3>
@@ -1111,7 +1109,6 @@ function ConnectedShell({
 
   return (
     <main className="arbor-app arbor-sheet-page" data-view-mode={viewMode}>
-      {/* Full-width, high-contrast while impersonating; Stop always reachable. */}
       {impersonating && (
         <ImpersonationBar
           isAdmin={isAdmin}
@@ -1283,7 +1280,6 @@ function ConnectedShell({
               client={client}
             />
           </ToolbarPopover>
-          {/* Row density: clamp long-text cells to 2/3 lines or expand them. */}
           <div
             className="arbor-density"
             role="group"
@@ -1576,7 +1572,6 @@ function ConnectedShell({
               />
             </ErrorBoundary>
           )}
-          {/* Import / export (⋯ → Import / export, or the empty sheet's Import). */}
           {dataOpen && (
             <div
               className="arbor-modal-backdrop"
@@ -1601,7 +1596,6 @@ function ConnectedShell({
               </div>
             </div>
           )}
-          {/* Act as… (admin, ⋯ menu): the existing email + reason picker. */}
           {actAsOpen && isAdmin && !impersonating && (
             <div
               className="arbor-modal-backdrop"

@@ -85,8 +85,8 @@ describe("TreeTable render", () => {
     const cols = Array.from(container.querySelectorAll("colgroup col"));
     expect(cols[0]).toHaveClass("arbor-col-label"); // label col
     const widthOf = (i: number) => (cols[i] as HTMLElement).style.width;
-    expect(widthOf(1)).toBe("180px"); // text default
-    expect(widthOf(2)).toBe("112px"); // number
+    expect(widthOf(1)).toBe("180px");
+    expect(widthOf(2)).toBe("112px");
     expect(widthOf(3)).toBe("120px"); // single-select-split (no options → minimum)
     expect(widthOf(4)).toBe("120px"); // multi-select-split (no options → minimum)
     expect(widthOf(5)).toBe("240px"); // multiline-text: leftover space, floored at 240
@@ -104,9 +104,7 @@ describe("TreeTable render", () => {
       unmount();
       return parseInt(w, 10);
     };
-    // Short labels → the 240px floor.
     expect(labelWidth(snap.nodes)).toBe(240);
-    // A long label widens it, up to the 380px cap.
     const longer = snap.nodes.map((n) =>
       n.name === "X" ? { ...n, values: { ...n.values, "col:name": "A longer task label here" } } : n,
     );

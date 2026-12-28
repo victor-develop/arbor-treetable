@@ -3,7 +3,6 @@
 
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-// Close when a press lands outside `ref` or Escape is pressed, while `open`.
 export function useDismiss(
   ref: RefObject<HTMLElement | null>,
   open: boolean,
