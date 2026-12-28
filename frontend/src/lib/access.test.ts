@@ -31,7 +31,6 @@ describe("accessSummary", () => {
     snap.columns = snap.columns.map((c) => ({ ...c, can_edit: true }));
     expect(accessSummary(snap).label).toBe("You own this sheet");
     expect(accessSummary(snap).ownsSheet).toBe(true);
-    // Owning the sheet but not every column still reads as a count.
     expect(accessSummary(loginAs("A")).label).toBe("You edit 0 of 5 columns");
   });
 });

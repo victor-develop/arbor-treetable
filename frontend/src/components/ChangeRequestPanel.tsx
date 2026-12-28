@@ -155,7 +155,6 @@ export function ChangeRequestPanel({
   selected?: boolean;
   onToggleSelect?: (name: string, checked: boolean) => void;
   processing?: boolean;
-  // Scrolled into view + highlighted (opened from a cell's pending dot).
   focused?: boolean;
   labels?: CrLabels;
 }): JSX.Element {

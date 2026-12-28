@@ -55,7 +55,6 @@ describe("split-column cells through the App shell", () => {
       .querySelector('[data-column="col:status"] [data-testid="cell"]') as HTMLElement;
     expect(statusCell).toHaveAttribute("data-mode", "suggest");
     fireEvent.click(within(statusCell).getByTestId("select-trigger"));
-    // The dropdown says this becomes a suggestion and who approves it (C owns status).
     expect(screen.getByTestId("select-suggest-head")).toHaveTextContent("C approves");
     fireEvent.click(screen.getByTestId("select-option-doing"));
 
@@ -64,7 +63,6 @@ describe("split-column cells through the App shell", () => {
     const save = draftCalls.find((c) => c.method === "save")!;
     expect(save.params).toMatchObject({ column: "col:status", value: ["doing"] });
     expect(calls.find((c) => c.action === "updateCell")).toBeUndefined();
-    // the draft value wins locally (doing shown, not reverted to todo) + tagged.
     expect(within(statusCell).getByTestId("pill-doing")).toBeInTheDocument();
     expect(within(statusCell).queryByTestId("pill-todo")).toBeNull();
     expect(statusCell).toHaveAttribute("data-draft", "true");

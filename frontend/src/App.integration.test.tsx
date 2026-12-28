@@ -374,7 +374,6 @@ describe("App — snapshot-driven shell wiring", () => {
     await screen.findByTestId("tree-table");
     const panel = screen.getByTestId("side-panel");
     const ask = screen.getByTestId("open-agent");
-    // Default closed: the table keeps full width; no floating bubble any more.
     expect(panel).not.toBeVisible();
     expect(screen.queryByTestId("agent-fab")).toBeNull();
     expect(ask).toHaveAttribute("aria-pressed", "false");
@@ -589,7 +588,6 @@ describe("App — CommentDrawer wiring (Feature: comments)", () => {
     const notesCell = screen.getByTestId("row-X").querySelector('[data-column="col:notes"]')!;
     fireEvent.click(within(notesCell as HTMLElement).getByTestId("comment-glyph"));
     await screen.findByTestId("comment-drawer");
-    // Both bodies are mounted inside the one panel; Comments is the active tab.
     const panel = screen.getByTestId("side-panel");
     expect(panel).toHaveAttribute("data-tab", "comments");
     expect(panel).toContainElement(container.querySelector(".arbor-comment-drawer") as HTMLElement);

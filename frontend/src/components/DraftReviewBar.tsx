@@ -1,9 +1,6 @@
 // Draft flow — the floating "N drafts · Review & send" bar. Shown ONLY while a
 // non-owner has >=1 unsubmitted cell draft (owners commit directly and never
 // see it). Clicking it opens the DraftReviewModal. It owns zero mutation logic:
-// a thin signifier that the actor has staged-but-unsent changes, plus the entry
-// point to review/submit them. The shell gates its mount on draftCount > 0, but
-// the component self-guards too (returns null at 0) so it can never render empty.
 
 export function DraftReviewBar({
   count,

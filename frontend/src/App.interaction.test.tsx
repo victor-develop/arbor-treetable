@@ -1,6 +1,3 @@
-// Sheet interaction (phase 2): the right-side panel, permission visuals in the
-// grid (suggest badge / hint, pending dot → Requests), the access popover, and
-// the Untitled placeholder fix.
 
 import { readFileSync } from "fs";
 import { resolve } from "path";
@@ -34,7 +31,6 @@ describe("Side panel", () => {
     expect(screen.getByRole("tablist", { name: "Panel sections" })).toBeInTheDocument();
     expect(screen.getByTestId("side-tab-requests")).toHaveAttribute("aria-selected", "true");
     expect(within(panel).getByTestId("governance-panel")).toBeInTheDocument();
-    // No cell picked yet → no Comments tab.
     expect(screen.queryByTestId("side-tab-comments")).toBeNull();
 
     fireEvent.click(screen.getByTestId("side-tab-activity"));
@@ -134,7 +130,6 @@ describe("Side panel", () => {
     expect(drawer).toHaveTextContent("Task X");
     expect(drawer).toHaveTextContent("Notes");
     await waitFor(() => expect(listCalls).toEqual(["X/col:notes"]));
-    // Closing the panel drops the Comments tab.
     fireEvent.click(screen.getByTestId("side-panel-close"));
     fireEvent.click(screen.getByTestId("open-requests"));
     expect(screen.queryByTestId("side-tab-comments")).toBeNull();
@@ -169,16 +164,13 @@ describe("Pending change requests in the grid", () => {
     const dot = within(td).getByTestId("pending-marker");
     expect(dot.tagName).toBe("BUTTON");
     fireEvent.click(dot);
-    // The dot does not open the cell editor…
     expect(screen.queryByTestId("cell-input")).toBeNull();
-    // …it opens the Requests tab with the CR highlighted, approvable in place.
     const panel = screen.getByTestId("side-panel");
     expect(panel).toBeVisible();
     expect(panel).toHaveAttribute("data-tab", "requests");
     const card = await within(panel).findByTestId("cr-panel-CR-9");
     expect(card).toHaveAttribute("data-focused", "true");
     expect(within(card).getByTestId("cr-approve")).toBeInTheDocument();
-    // CR cards read with names, not raw ids.
     expect(within(card).getByTestId("cr-rowsummary-CR-9")).toHaveTextContent("Task X · Budget → 2000");
   });
 
@@ -198,7 +190,6 @@ describe("Suggest-only visuals", () => {
     expect(within(headOf("tags")).getByTestId("col-suggest-tags")).toBeInTheDocument();
     expect(within(headOf("notes")).queryByTestId("col-suggest-notes")).toBeNull();
     expect(within(headOf("status")).queryByTestId("col-suggest-status")).toBeNull();
-    // The badge sits outside the label text.
     expect(headOf("budget").querySelector(".arbor-col-head")!.textContent).toBe("Budget");
   });
 
@@ -215,7 +206,6 @@ describe("Suggest-only visuals", () => {
     expect(within(td).getByText("Suggest")).toHaveClass("arbor-suggest-hint");
     fireEvent.click(within(td).getByTestId("cell"));
     expect(within(td).getByTestId("suggest-caption")).toHaveTextContent("C approves");
-    // An editable cell has neither.
     const notes = screen.getByTestId("row-X").querySelector('[data-column="col:notes"]') as HTMLElement;
     expect(notes).not.toHaveClass("is-suggest");
     expect(notes.querySelector(".arbor-suggest-hint")).toBeNull();

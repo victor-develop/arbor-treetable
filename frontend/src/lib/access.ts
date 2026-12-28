@@ -5,7 +5,6 @@
 import type { Snapshot, SnapshotColumn, SnapshotNode } from "../api";
 
 export type AccessSummary = {
-  // Toolbar button text.
   label: string;
   ownsSheet: boolean;
   editable: SnapshotColumn[];
