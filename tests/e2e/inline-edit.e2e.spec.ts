@@ -48,7 +48,7 @@ test.describe("inline edit → direct-vs-suggest toast (e2e)", () => {
     await expect(banner).toHaveAttribute("data-kind", "suggested");
     // resolved approver = the column owner's Frappe user id (C → c@arbor.example)
     await expect(banner).toContainText("Suggestion sent to c@arbor.example");
-    await expect(page.getByTestId("banner-cr")).toBeVisible(); // links to the real CR
+    await expect(page.getByTestId("banner-cr")).toBeVisible();
     // optimistic 500 reverted to the seeded snapshot value 1000
     await expect(budget).toContainText("1000");
   });

@@ -439,7 +439,6 @@ function ConnectedShell({
     [openPanel],
   );
 
-  // Confirmations fade on their own; errors and conflicts wait to be dismissed.
   const banner = sheet.banner;
   const setBanner = sheet.setBanner;
   useEffect(() => {
