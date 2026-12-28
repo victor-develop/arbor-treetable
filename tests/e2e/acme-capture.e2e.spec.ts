@@ -30,10 +30,14 @@ async function openACME(page: Page): Promise<void> {
 }
 
 async function openTab(page: Page, name: string) {
+  // The governance inboxes live in the side panel's Requests tab.
+  if (!(await page.getByTestId("side-panel").isVisible())) {
+    await page.getByTestId("open-requests").click();
+  }
   const t = page.getByRole("tab", { name });
   await expect(t).toBeVisible();
   await t.click();
-  return page.getByTestId("governance-panel");
+  return page.getByTestId("side-panel");
 }
 
 test.beforeEach(async ({ page }) => {

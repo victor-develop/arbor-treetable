@@ -140,7 +140,9 @@ describe("App — snapshot-driven shell wiring", () => {
     // no "Suggestion sent" banner (the old weird behavior is gone).
     expect(screen.queryByTestId("banner")).not.toBeInTheDocument();
     // the Review bar appears with the count.
-    expect(await screen.findByTestId("draft-bar")).toHaveTextContent("Review 1 change");
+    const bar = await screen.findByTestId("draft-bar");
+    expect(within(bar).getByTestId("draft-bar-count")).toHaveTextContent("1 draft");
+    expect(within(bar).getByTestId("draft-bar-review")).toHaveTextContent("Review & send");
   });
 
   it("owner edit still dispatches updateCell directly and shows NO draft bar", async () => {
@@ -214,7 +216,9 @@ describe("App — snapshot-driven shell wiring", () => {
     render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
 
-    expect(await screen.findByTestId("draft-bar")).toHaveTextContent("Review 1 change");
+    expect(within(await screen.findByTestId("draft-bar")).getByTestId("draft-bar-count")).toHaveTextContent(
+      "1 draft",
+    );
     const budgetCell = screen
       .getByTestId("row-X")
       .querySelector('[data-column="col:budget"] [data-testid="cell"]')!;
@@ -364,22 +368,22 @@ describe("App — snapshot-driven shell wiring", () => {
     expect(screen.getByTestId("moved-X")).toBeInTheDocument();
   });
 
-  it("agent bubble toggles the floating popup open/closed (UX M1)", async () => {
+  it("Ask agent opens the side panel on the Agent tab and toggles it closed (UX M1)", async () => {
     const { client } = mockClient({ snapshot: loginAs("B") });
-    const { container } = render(<App client={client} sheetName="S" />);
+    render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    const dock = container.querySelector(".arbor-agent-dock") as HTMLElement;
-    const fab = screen.getByTestId("agent-fab");
-    // Default closed: the table keeps full width, only the bubble shows.
-    expect(dock).not.toHaveClass("is-open");
-    expect(fab).toHaveAttribute("aria-expanded", "false");
-    expect(fab).toHaveAttribute("aria-label", "Ask the agent");
-    fireEvent.click(fab);
-    expect(dock).toHaveClass("is-open");
-    expect(fab).toHaveAttribute("aria-expanded", "true");
-    expect(fab).toHaveAttribute("aria-label", "Close agent");
-    fireEvent.click(fab);
-    expect(dock).not.toHaveClass("is-open");
+    const panel = screen.getByTestId("side-panel");
+    const ask = screen.getByTestId("open-agent");
+    expect(panel).not.toBeVisible();
+    expect(screen.queryByTestId("agent-fab")).toBeNull();
+    expect(ask).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(ask);
+    expect(panel).toBeVisible();
+    expect(panel).toHaveAttribute("data-tab", "agent");
+    expect(within(panel).getByTestId("agent-input")).toBeVisible();
+    expect(ask).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(ask);
+    expect(panel).not.toBeVisible();
   });
 });
 
@@ -577,16 +581,18 @@ describe("App — CommentDrawer wiring (Feature: comments)", () => {
     expect(screen.queryByTestId("comment-drawer")).toBeNull();
   });
 
-  it("the drawer sits below the agent popup (z-order: agent dock present alongside)", async () => {
+  it("comments live in the side panel next to the agent (the agent transcript stays mounted)", async () => {
     const { client } = commentClient(snapWithComment());
     const { container } = render(<App client={client} sheetName="S" />);
     await screen.findByTestId("tree-table");
     const notesCell = screen.getByTestId("row-X").querySelector('[data-column="col:notes"]')!;
     fireEvent.click(within(notesCell as HTMLElement).getByTestId("comment-glyph"));
     await screen.findByTestId("comment-drawer");
-    // Both surfaces are mounted; the drawer coexists with the agent dock.
-    expect(container.querySelector(".arbor-agent-dock")).toBeInTheDocument();
-    expect(container.querySelector(".arbor-comment-drawer")).toBeInTheDocument();
+    const panel = screen.getByTestId("side-panel");
+    expect(panel).toHaveAttribute("data-tab", "comments");
+    expect(panel).toContainElement(container.querySelector(".arbor-comment-drawer") as HTMLElement);
+    expect(panel).toContainElement(container.querySelector(".arbor-agent") as HTMLElement);
+    expect(screen.getByTestId("side-tab-comments")).toHaveAttribute("aria-selected", "true");
   });
 });
 

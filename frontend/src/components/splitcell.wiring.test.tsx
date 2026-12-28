@@ -3,7 +3,7 @@
 // Split-column cells wired through the App shell (the SelectSplitCell unit suite
 // covers the control in isolation; this asserts the executeAction call shape and
 // the Outcome contract end-to-end). Single-select-split commits a 1-element
-// array; a non-owned split opens suggest-mode and renders the suggested Outcome.
+// array; a non-owned split opens suggest-mode and stages a draft.
 //
 // Case IDs:
 //   WEB_UI-027  single-select-split commit sends a single-element array value
@@ -29,7 +29,8 @@ describe("split-column cells through the App shell", () => {
 
     const status = statusCellOf("row-X");
     expect(status).toHaveAttribute("data-mode", "edit");
-    fireEvent.click(within(status).getByTestId("segment-done"));
+    fireEvent.click(within(status).getByTestId("select-trigger"));
+    fireEvent.click(screen.getByTestId("select-option-done"));
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({
@@ -53,15 +54,17 @@ describe("split-column cells through the App shell", () => {
       .getByTestId("row-X")
       .querySelector('[data-column="col:status"] [data-testid="cell"]') as HTMLElement;
     expect(statusCell).toHaveAttribute("data-mode", "suggest");
-    fireEvent.click(within(statusCell).getByTestId("segment-doing"));
+    fireEvent.click(within(statusCell).getByTestId("select-trigger"));
+    expect(screen.getByTestId("select-suggest-head")).toHaveTextContent("C approves");
+    fireEvent.click(screen.getByTestId("select-option-doing"));
 
     await waitFor(() => expect(draftCalls.some((c) => c.method === "save")).toBe(true));
     // staged with the chosen single-element array value; never an executeAction.
     const save = draftCalls.find((c) => c.method === "save")!;
     expect(save.params).toMatchObject({ column: "col:status", value: ["doing"] });
     expect(calls.find((c) => c.action === "updateCell")).toBeUndefined();
-    // the draft value wins locally (doing active, not reverted to todo) + tagged.
-    expect(within(statusCell).getByTestId("segment-doing")).toHaveClass("is-active");
+    expect(within(statusCell).getByTestId("pill-doing")).toBeInTheDocument();
+    expect(within(statusCell).queryByTestId("pill-todo")).toBeNull();
     expect(statusCell).toHaveAttribute("data-draft", "true");
     expect(screen.queryByTestId("banner")).not.toBeInTheDocument();
   });

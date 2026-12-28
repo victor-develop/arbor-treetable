@@ -200,3 +200,42 @@ describe("approve idempotency (WEB_UI-089)", () => {
     expect(onApprove).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ChangeRequestPanel — readable names and focus", () => {
+  const cellCr: ChangeRequestView = {
+    name: "CR2",
+    requester: "E",
+    resolved_approver: "C",
+    status: "proposed",
+    target_kind: "cell",
+    operation: "update",
+    payload: { node: "Xq9_aZ", column: "col_7f3", value: ["In progress"] },
+  };
+
+  it("leads with node / column names from the host's resolvers, and joins select values", () => {
+    render(
+      <ChangeRequestPanel
+        cr={cellCr}
+        viewer="C"
+        labels={{ node: (id) => (id === "Xq9_aZ" ? "Label generation" : undefined), column: () => "Status" }}
+        onApprove={() => {}}
+        onReject={() => {}}
+        onWithdraw={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("cr-rowsummary-CR2")).toHaveTextContent("Label generation · Status → In progress");
+  });
+
+  it("falls back to the humanized ids without resolvers", () => {
+    render(<ChangeRequestPanel cr={cellCr} viewer="C" onApprove={() => {}} onReject={() => {}} onWithdraw={() => {}} />);
+    expect(screen.getByTestId("cr-rowsummary-CR2")).toHaveTextContent("Xq9_aZ · Col_7f3 → In progress");
+  });
+
+  it("a focused card is marked (and scrolled to)", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<ChangeRequestPanel cr={cellCr} viewer="C" focused onApprove={() => {}} onReject={() => {}} onWithdraw={() => {}} />);
+    expect(screen.getByTestId("cr-panel-CR2")).toHaveAttribute("data-focused", "true");
+    expect(scroll).toHaveBeenCalled();
+  });
+});
