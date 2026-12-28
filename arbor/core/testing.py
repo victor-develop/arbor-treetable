@@ -34,6 +34,12 @@ class _Node:
     parent: Optional[str]
     lft: int = 0
     rgt: int = 0
+    idx: int = 0
+
+
+# Sentinel for "no anchor given — append last" (distinct from after=None,
+# which means "first among siblings").
+_APPEND = object()
 
 
 @dataclass
@@ -231,11 +237,12 @@ class InMemoryRepository:
 
     # --- NestedSet emulation ---
     def _rebuild_nested_set(self, sheet: str) -> None:
-        """Assign lft/rgt by a DFS over parent links (preorder)."""
+        """Assign lft/rgt by a DFS over parent links (preorder); siblings in
+        ``idx`` order, insertion order for ties."""
         children: dict[Optional[str], list[str]] = {}
-        for n in self.nodes.values():
-            if n.sheet != sheet:
-                continue
+        for n in sorted(
+            (n for n in self.nodes.values() if n.sheet == sheet), key=lambda n: n.idx
+        ):
             children.setdefault(n.parent, []).append(n.name)
         counter = itertools.count(1)
 
@@ -324,8 +331,33 @@ class InMemoryRepository:
     def create_node(self, sheet: str, parent: Optional[str], after: Optional[str] = None) -> str:
         name = self._id("node")
         self.nodes[name] = _Node(name=name, sheet=sheet, parent=parent)
+        self._place_among_siblings(name, after if after else _APPEND)
         self._rebuild_nested_set(sheet)
         return name
+
+    def _place_among_siblings(self, name: str, after: Any) -> None:
+        """Renumber ``idx`` 0..n-1 for ``name``'s sibling group with ``name``
+        right after ``after``. ``after=None`` puts it first; ``_APPEND`` (or an
+        id that is not a sibling) puts it last."""
+        node = self.nodes[name]
+        siblings = sorted(
+            (
+                n
+                for n in self.nodes.values()
+                if n.sheet == node.sheet and n.parent == node.parent and n.name != name
+            ),
+            key=lambda n: n.idx,
+        )
+        names = [n.name for n in siblings]
+        if after is None:
+            pos = 0
+        elif after is not _APPEND and after in names:
+            pos = names.index(after) + 1
+        else:
+            pos = len(siblings)
+        siblings.insert(pos, node)
+        for i, n in enumerate(siblings):
+            n.idx = i
 
     def set_value(
         self,
@@ -356,6 +388,7 @@ class InMemoryRepository:
     ) -> None:
         n = self.nodes[node]
         n.parent = new_parent
+        self._place_among_siblings(node, after)
         self._rebuild_nested_set(n.sheet)
 
     def delete_node(self, node: str, cascade: bool = True) -> list[str]:
