@@ -30,7 +30,7 @@ test("saves the current arrangement, survives a reload, and applies on demand", 
   // lives on the grid), so the first row has to exist before columns can be
   // quick-added.
   await page.getByRole("button", { name: /add node/i }).click();
-  await expect(page.getByText("No nodes yet.")).toHaveCount(0);
+  await expect(page.getByTestId("empty-sheet")).toHaveCount(0);
 
   const quickAdd = async (opener: string, label: string) => {
     await page.getByTestId(opener).hover();

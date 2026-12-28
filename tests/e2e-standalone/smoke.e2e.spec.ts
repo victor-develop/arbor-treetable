@@ -37,14 +37,14 @@ test("guest is gated, signs in, creates a sheet, lands in the grid", async ({ pa
   // 5. The app navigates to ?sheet=<name> and the grid mounts; the creator owns
   //    the sheet, so the OWNER affordances (Add column / Add node) render.
   await expect(page).toHaveURL(new RegExp(`sheet=${name}`));
-  await expect(page.getByText("No nodes yet.")).toBeVisible();
+  await expect(page.getByTestId("empty-sheet")).toBeVisible();
   // (Column-add now lives on the grid itself — hover "+" on the last header —
   //  so an empty sheet shows only the Add-node affordance.)
 
   // 6. Add the first row — the empty state yields to the grid (a governed write
   //    that must come back "executed" for the owner, not "suggested").
   await page.getByRole("button", { name: /add node/i }).click();
-  await expect(page.getByText("No nodes yet.")).toHaveCount(0);
+  await expect(page.getByTestId("empty-sheet")).toHaveCount(0);
 
   // 6b. Quick-add a column via the ghost flow: hovering a column header reveals
   //     a "+"; clicking it opens the transient inline editor and a label-only
