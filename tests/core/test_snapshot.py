@@ -3,7 +3,10 @@ consume."""
 
 from __future__ import annotations
 
+from arbor.core.executor import execute_action
 from arbor.core.snapshot import serialize_snapshot
+from arbor.core.testing import InMemoryRepository, RecordingEventSink
+from arbor.core.types import Actor, ActorType
 from tests.fixtures.canonical import B, seed_canonical_sheet
 
 
@@ -92,3 +95,47 @@ def test_snapshot_carries_acl_affordances():
     assert cols[fx.col_name]["can_edit"] is True
     assert cols[fx.col_status]["can_edit"] is False
     assert cols[fx.col_status]["editors"] == [B]
+
+
+def _created_sheet_snapshot(params):
+    repo, sink = InMemoryRepository(), RecordingEventSink()
+    actor = Actor("maker@a.example", ActorType.HUMAN)
+    sheet = execute_action("createSheet", params, actor, repo, sink).data["sheet"]
+    return sheet, serialize_snapshot(
+        repo.get_sheet(sheet),
+        repo.list_columns(sheet),
+        repo.list_nodes(sheet),
+        {},
+        {"actor": actor.user},
+    )
+
+
+def test_snapshot_sheet_block_carries_title():
+    """The header shows the sheet's title, so the snapshot carries it."""
+    sheet, snap = _created_sheet_snapshot({"title": "Q1 Product Roadmap", "name": "roadmap"})
+    assert snap["sheet"]["name"] == "roadmap"
+    assert snap["sheet"]["title"] == "Q1 Product Roadmap"
+
+
+def test_snapshot_title_for_sheet_created_without_a_name():
+    """No name → an autonamed id; the title still comes through unchanged."""
+    sheet, snap = _created_sheet_snapshot({"title": "Launch plan"})
+    assert snap["sheet"]["name"] == sheet
+    assert snap["sheet"]["title"] == "Launch plan"
+
+
+def test_snapshot_title_is_empty_string_when_the_view_has_none():
+    """A sheet view without a title serializes "" (never None, never the name),
+    so the FE can tell an untitled sheet apart."""
+    fx = seed_canonical_sheet()
+    sv = fx.repo.get_sheet(fx.sheet)
+    if hasattr(sv, "title"):
+        sv.title = ""
+    snap = serialize_snapshot(
+        sv,
+        fx.repo.list_columns(fx.sheet),
+        fx.repo.list_nodes(fx.sheet),
+        fx.repo.values,
+        _hints(fx),
+    )
+    assert snap["sheet"]["title"] == ""
