@@ -25,6 +25,7 @@ class _Sheet:
     name: str
     structural_owner: str
     settings: dict[str, Any] = field(default_factory=dict)
+    title: str = ""
 
 
 @dataclass
@@ -419,7 +420,9 @@ class InMemoryRepository:
         sheet = name or self._id("sheet")
         if sheet in self.sheets:
             raise ValueError(f"sheet {sheet!r} already exists")
-        self.sheets[sheet] = _Sheet(sheet, structural_owner=actor.user, settings={})
+        self.sheets[sheet] = _Sheet(
+            sheet, structural_owner=actor.user, settings={}, title=(title or "").strip() or (name or "")
+        )
         label_text = (label_column or "").strip() if isinstance(label_column, str) else ""
         col = self._id("col")
         self.columns[col] = _Column(

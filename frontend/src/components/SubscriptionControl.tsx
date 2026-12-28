@@ -7,6 +7,7 @@
 // requires_ack notifications and dispatches `acknowledge`.
 
 import { useState } from "react";
+import { EyeIcon } from "./icons";
 
 // Single source of truth in api.ts; re-export so existing imports keep working.
 import type { NotificationView } from "../api";
@@ -35,17 +36,23 @@ export function SubscriptionControl({
         <button
           type="button"
           data-testid="unsubscribe-btn"
+          aria-pressed="true"
+          title="Watching — click to stop getting notified about changes to this sheet"
           onClick={() => onUnsubscribe({ sheet, subscription: subscriptionName })}
         >
-          Unsubscribe
+          <EyeIcon size={16} />
+          <span>Watching</span>
         </button>
       ) : (
         <button
           type="button"
           data-testid="subscribe-btn"
+          aria-pressed="false"
+          title="Get notified when changes are proposed or approved on this sheet"
           onClick={() => onSubscribe({ sheet })}
         >
-          Subscribe
+          <EyeIcon size={16} />
+          <span>Watch</span>
         </button>
       )}
     </div>

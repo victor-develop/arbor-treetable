@@ -310,3 +310,31 @@ describe("GovernancePanel — clicking a tab switches the mounted inbox", () => 
     expect(screen.queryByTestId("notification-inbox")).toBeNull();
   });
 });
+
+describe("GovernancePanel — zero counts hidden, compact when nothing is queued", () => {
+  it("renders no badge for a zero count", () => {
+    renderPanel({ cr: 2, notifications: 0, delegations: 0, activity: 0, activitySlot });
+    expect(
+      screen.getByRole("tab", { name: /change requests/i }).querySelector(".arbor-count"),
+    ).toHaveTextContent("2");
+    for (const name of [/notifications/i, /delegations/i, /activity/i]) {
+      expect(screen.getByRole("tab", { name }).querySelector(".arbor-count")).toBeNull();
+    }
+  });
+
+  it("is a slim tab strip (no body) until a tab is picked when every queue is empty", () => {
+    renderPanel({ cr: 0, notifications: 0, delegations: 0, activity: 5, activitySlot });
+    const panel = screen.getByTestId("governance-panel");
+    expect(panel).toHaveAttribute("data-compact", "true");
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /notifications/i }));
+    expect(panel).toHaveAttribute("data-compact", "false");
+    expect(screen.getByTestId("notification-inbox")).toBeInTheDocument();
+  });
+
+  it("is not compact when a queue has work", () => {
+    renderPanel({ cr: 1, notifications: 0, delegations: 0, activity: 0, activitySlot });
+    expect(screen.getByTestId("governance-panel")).toHaveAttribute("data-compact", "false");
+    expect(screen.getByTestId("cr-inbox")).toBeInTheDocument();
+  });
+});

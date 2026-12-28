@@ -187,6 +187,16 @@ def test_snapshot_shape_and_acl_hints(seeded):
     assert all(n["can_change_structure"] is False for n in snap["nodes"])
 
 
+def test_snapshot_carries_sheet_title(seeded):
+    """The header reads ``sheet.title`` from the snapshot (Tree Sheet.title)."""
+    from arbor import api
+
+    _as("B")
+    snap = api.get_sheet_snapshot(sheet=seeded["sheet"])
+    expected = frappe.db.get_value("Tree Sheet", seeded["sheet"], "title") or ""
+    assert snap["sheet"]["title"] == expected
+
+
 def test_snapshot_parity_with_in_process_serializer(seeded):
     """API-101: REST snapshot == direct serializer call (one serializer)."""
     from arbor import api

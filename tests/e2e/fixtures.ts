@@ -60,16 +60,13 @@ export async function openGovernanceTab(page: Page, tab: GovernanceTab): Promise
   await t.click();
 }
 
-// Open the header "Data" disclosure (P1). ImportExport moved out of the main
-// stack into a collapsible <details> labelled "Data"; its controls (export-btn /
-// import-text / import-confirm) are display:none while the disclosure is closed,
-// so any spec touching them must expand it first. Idempotent: a no-op if already
-// open. Mirrors openGovernanceTab — the e2e selectors track the new shell layout.
+// Open Import / export: it lives behind the app bar's ⋯ menu and opens in a
+// modal (its controls — export-btn / import-text / import-confirm — exist only
+// while it is open). Idempotent: a no-op if the modal is already open.
 export async function openDataDisclosure(page: Page): Promise<void> {
-  const details = page.getByTestId("data-disclosure");
-  await expect(details).toBeVisible();
-  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
-    await details.getByText("Data", { exact: true }).click();
+  if (!(await page.getByTestId("data-modal").isVisible())) {
+    await page.getByTestId("more-menu-button").click();
+    await page.getByTestId("data-disclosure").click();
   }
   await expect(page.getByTestId("export-btn")).toBeVisible();
 }

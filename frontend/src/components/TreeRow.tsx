@@ -8,6 +8,7 @@ import type { CellCommentSummary, Snapshot, SnapshotColumn, SnapshotNode } from 
 import type { DropPosition, TreeRow as Row } from "../lib/tree";
 import { Cell } from "./cells/Cell";
 import { CornerDownRightIcon, GripVerticalIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import { INDENT } from "../lib/layout";
 
 export function TreeRow({
   row,
@@ -111,7 +112,7 @@ export function TreeRow({
   };
 
   const labelCol = labelColumn ? columns.find((c) => c.name === labelColumn) : undefined;
-  const labelText = labelColumn ? renderLabel(node, labelColumn) : node.name;
+  const labelText = labelColumn ? renderLabel(node, labelColumn) || "Untitled" : node.name;
   // Same filter (and therefore the same indexing) the table's header uses, so
   // `ghostPadIndex` refers to the identical slot in both.
   const dataColumns = columns.filter((c) => !c.is_label);
@@ -154,7 +155,10 @@ export function TreeRow({
             the drop target (onDragOver/onDrop above) but is no longer draggable
             itself. Hover-revealed like the action cluster; keyboard-focusable.
             Withheld entirely in the read-only Proposed preview. */}
-        {!preview && (
+        {preview ? (
+          // Same footprint as the handle so Proposed keeps Live's indentation.
+          <span className="arbor-drag-handle is-placeholder" aria-hidden="true" />
+        ) : (
           <span
             className="arbor-drag-handle"
             data-testid={`drag-handle-${node.name}`}
@@ -172,7 +176,7 @@ export function TreeRow({
             <GripVerticalIcon size={14} />
           </span>
         )}
-        <span style={{ paddingLeft: depth * 16 }} className="arbor-indent" />
+        <span style={{ width: depth * INDENT }} className="arbor-indent" />
         {hasChildren ? (
           <button
             type="button"
@@ -198,6 +202,7 @@ export function TreeRow({
               draft={draftCell?.(node.name, labelCol.name)}
               preview={preview}
               proposed={preview ? proposedCell?.(node.name, labelCol.name) : undefined}
+              placeholder="Untitled"
               startEditing={editSignal}
               comments={commentSummary?.(node.name, labelCol.name)}
               onOpenComments={
@@ -317,9 +322,7 @@ export function TreeRow({
               data-column={c.name}
             >
               {placeholder ? (
-                <span className="arbor-cell-empty" aria-hidden>
-                  —
-                </span>
+                <span className="arbor-cell-empty" aria-hidden />
               ) : (
                 <Cell
                   column={c}
@@ -342,13 +345,14 @@ export function TreeRow({
           );
         })}
       {ghostPadIndex === dataColumns.length && <td className="arbor-ghost-cell" />}
+      <td className="arbor-fill-cell" aria-hidden="true" />
     </tr>
   );
 }
 
 function renderLabel(node: SnapshotNode, labelColumn: string): string {
   const v = node.values[labelColumn] ?? node.label;
-  if (v == null) return node.name; // fallback to node id, never a hardcoded field
+  if (v == null) return "";
   return Array.isArray(v) ? v.join(", ") : String(v);
 }
 

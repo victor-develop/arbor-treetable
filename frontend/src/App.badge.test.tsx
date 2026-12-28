@@ -56,8 +56,8 @@ describe("App — process dashboard badge", () => {
     render(<App client={client} sheetName="S" />);
 
     const badge = await screen.findByTestId("process-badge");
-    expect(within(badge).getByTestId("process-badge-pending")).toHaveTextContent("5");
-    expect(within(badge).getByTestId("process-badge-breached")).toHaveTextContent("3");
+    expect(within(badge).getByTestId("process-badge-pending")).toHaveTextContent(/^5 pending$/);
+    expect(within(badge).getByTestId("process-badge-breached")).toHaveTextContent(/^3 out of SLA$/);
     // Breach present -> emphasized.
     expect(badge).toHaveAttribute("data-breached", "true");
   });
@@ -67,9 +67,19 @@ describe("App — process dashboard badge", () => {
     render(<App client={client} sheetName="S" />);
 
     const badge = await screen.findByTestId("process-badge");
-    expect(within(badge).getByTestId("process-badge-pending")).toHaveTextContent("4");
+    expect(within(badge).getByTestId("process-badge-pending")).toHaveTextContent(/^4 pending$/);
     expect(screen.queryByTestId("process-badge-breached")).toBeNull();
     expect(badge).toHaveAttribute("data-breached", "false");
+  });
+
+  it("hides a zero pending count: only the out-of-SLA label shows", async () => {
+    const { client } = withDashboard(dash({ edges: [edge({ pending_count: 0, breached_count: 2 })] }));
+    render(<App client={client} sheetName="S" />);
+
+    const badge = await screen.findByTestId("process-badge");
+    expect(within(badge).getByTestId("process-badge-breached")).toHaveTextContent(/^2 out of SLA$/);
+    expect(screen.queryByTestId("process-badge-pending")).toBeNull();
+    expect(badge).not.toHaveTextContent(/\b0\b/);
   });
 
   it("renders NO badge when there is no process work (no edges)", async () => {
