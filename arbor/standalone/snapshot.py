@@ -122,9 +122,8 @@ def _acl_hints(
 ) -> dict[str, Any]:
     """The edit/structure affordances the thin React shell renders from
     (ARCHITECTURE §2.3). Reuses the ONE ACL resolver — no re-implementation."""
-    can_edit_column = {
-        c.name: actor.user in resolve_column_approvers(repo, sheet, c.name) for c in columns
-    }
+    column_approvers = {c.name: resolve_column_approvers(repo, sheet, c.name) for c in columns}
+    can_edit_column = {name: actor.user in who for name, who in column_approvers.items()}
     can_change_structure = {
         n.name: actor.user == resolve_structural_approver(repo, sheet, n.name) for n in nodes
     }
@@ -156,6 +155,7 @@ def _acl_hints(
     ]
     return {
         "can_edit_column": can_edit_column,
+        "column_approvers": {name: sorted(who) for name, who in column_approvers.items()},
         "can_change_structure": can_change_structure,
         "actor": actor.user,
         "can_add_column": actor.user == sheet_owner,

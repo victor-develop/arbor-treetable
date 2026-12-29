@@ -16,6 +16,9 @@ import {
   layoutColumns,
   nodeLabelText,
   sheetHeading,
+  TEXT_MAX,
+  TEXT_MIN,
+  textColumnWidth,
   textWidth,
 } from "./layout";
 import type { TreeRow } from "./tree";
@@ -194,3 +197,21 @@ describe("sheet heading", () => {
     expect(sheetHeading("p12", "p12")).toEqual({ text: "p12", untitled: false, idChip: null });
   });
 });
+
+describe("text columns follow their content", () => {
+  it("fit the widest value, floored at TEXT_MIN and capped at TEXT_MAX", () => {
+    expect(textColumnWidth([])).toBe(TEXT_MIN);
+    expect(textColumnWidth(["2027-02-14", "Maya Chen"])).toBeLessThan(140);
+    const long = textColumnWidth(["A fairly long owner name, Esq."]);
+    expect(long).toBeGreaterThan(TEXT_MIN);
+    expect(long).toBeLessThanOrEqual(TEXT_MAX);
+    expect(textColumnWidth(["x".repeat(200)])).toBe(TEXT_MAX);
+  });
+  it("layoutColumns uses the sampled values for text columns", () => {
+    const text = col({ type: "text", can_edit: true });
+    const withSample = layoutColumns(undefined, [text], 240, 1440, 0, { [text.name]: ["short"] });
+    const without = layoutColumns(undefined, [text], 240, 1440);
+    expect(withSample.data[0]).toBeLessThan(without.data[0]);
+  });
+});
+

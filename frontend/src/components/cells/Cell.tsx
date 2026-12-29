@@ -15,6 +15,7 @@ import {
 } from "../../lib/cells";
 import { SelectPills, SelectSplitCell, selectedValues } from "./SelectSplitCell";
 import { PencilIcon } from "../icons";
+import { approvalText } from "../../lib/access";
 
 const isSelect = (c: SnapshotColumn) =>
   c.type === "single-select-split" || c.type === "multi-select-split";
@@ -158,7 +159,7 @@ export function Cell({
           options={column.options}
           canEdit={canEdit}
           label={column.label}
-          approver={column.column_owner || undefined}
+          approval={approvalText(column) ?? undefined}
           budget={pillBudget}
           onCommit={(arr) => commitIfChanged(arr)}
         />
@@ -457,8 +458,8 @@ function TextLikeCell({
       )}
       {!canEdit && (
         <span className="arbor-suggest-label" data-testid="suggest-caption">
-          {column.column_owner
-            ? `${column.column_owner} approves · sent as a suggestion`
+          {approvalText(column)
+            ? `${approvalText(column)} · sent as a suggestion`
             : "Your change will be sent as a suggestion"}
         </span>
       )}
