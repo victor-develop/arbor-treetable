@@ -14,6 +14,20 @@ Engineering taste follows the reference repo
 one event-sourced capability registry, one centralized `executeAction`, schema
 as data.
 
+## What it looks like
+
+![A sheet: tree rows, typed columns, suggest-only columns and pending change requests](docs/screenshots/sheet.png)
+
+| Select columns: one pill, a dropdown to change it | Requests, activity, the agent and comments share one side panel |
+| --- | --- |
+| ![Status dropdown](docs/screenshots/select-dropdown.png) | ![Side panel opened on a pending change request](docs/screenshots/side-panel.png) |
+| **What you can edit vs. suggest, and who approves** | **Proposed: every pending change applied, read-only, same layout** |
+| ![Access popover](docs/screenshots/access.png) | ![Proposed preview](docs/screenshots/proposed.png) |
+
+Cells you can only suggest on are marked, pending requests are amber, your own
+unsent suggestions are purple drafts, and the app bar shows who else has the
+sheet open. See [`CHANGELOG.md`](CHANGELOG.md) for what changed in each release.
+
 The canonical, locked specification lives in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md),
@@ -101,6 +115,10 @@ make test-frontend    # (b) frontend Vitest (after make install-frontend)
 make lint             # ruff (python) + tsc --noEmit (frontend type-check)
 ```
 
+To run without Frappe, the standalone adapter (FastAPI + SQLAlchemy, sqlite or
+MySQL) serves the same API and the built frontend from one process — see
+[`docs/STANDALONE.md`](docs/STANDALONE.md).
+
 The pure core has **no third-party runtime dependencies**. The Frappe adapter's
 deploy deps (`requests`, `litellm`, `PyJWT`, `cryptography`) live in the `app`
 optional-dependency group in `pyproject.toml` and are imported lazily so the
@@ -124,6 +142,7 @@ dispatcher, ONE webhook dispatcher — every surface funnels into them.
 
 Bench-free suites are green here (core + dispatch + webhooks + parity harness +
 agent orchestration + auth + seed parity + doctype schema) and the frontend
-Vitest suite is green (92 tests, `tsc` clean, production build OK). The
+Vitest suite is green (808 tests, `tsc` clean, production build OK), as is the
+standalone Playwright lane (`npm run test:e2e:standalone`). The
 bench-tier and Playwright tiers run against a Frappe site / running app per
 `RUNNING.md`.
