@@ -46,6 +46,7 @@ import { SidePanel, loadPanelState, savePanelState, type SidePanelTab } from "./
 import { accessSummary } from "./lib/access";
 import { ImportExport } from "./components/ImportExport";
 import { SubscriptionControl, NotificationItem } from "./components/SubscriptionControl";
+import { PresenceStack } from "./components/PresenceStack";
 import {
   ColumnsIcon,
   DensityIcon,
@@ -162,6 +163,27 @@ function ConnectedShell({
       .then(setCrs)
       .catch(() => setCrs([]));
   }, [client, sheetName]);
+  // Presence: who else has this sheet open. Refetched on mount and on every
+  // `presence` realtime signal (which also fires on each SSE (re)connect). The
+  // sequence number drops a slow response that a newer one already overtook.
+  const [viewers, setViewers] = useState<string[]>([]);
+  const viewersSeq = useRef(0);
+  const refreshViewers = useCallback(() => {
+    if (!client.sheetViewers || sheetName === "(none)") return;
+    const seq = ++viewersSeq.current;
+    client
+      .sheetViewers(sheetName)
+      .then((list) => {
+        if (seq === viewersSeq.current) setViewers(list);
+      })
+      .catch(() => {
+        if (seq === viewersSeq.current) setViewers([]);
+      });
+  }, [client, sheetName]);
+  useEffect(() => {
+    setViewers([]);
+    refreshViewers();
+  }, [refreshViewers]);
   // Notification inbox: the viewer's in-app notifications for this sheet.
   const [notifications, setNotifications] = useState<NotificationView[]>([]);
   const refreshNotifications = useCallback(() => {
@@ -697,6 +719,9 @@ function ConnectedShell({
       if (kind === "crs") {
         refreshCRs();
       }
+      if (kind === "presence") {
+        refreshViewers();
+      }
       // Only these two add a row to the change history: the comment
       // capabilities declare emits=() and the activity feed reads Tree Events
       // only, so refreshing it on a comment marker is a guaranteed no-op fetch.
@@ -704,7 +729,7 @@ function ConnectedShell({
         setActivityRefreshKey((k) => k + 1);
       }
     },
-    [sheet, commentCell, loadCommentThread, refreshCRs],
+    [sheet, commentCell, loadCommentThread, refreshCRs, refreshViewers],
   );
   // The idle shell mounts ConnectedShell with the "(none)" placeholder; that is
   // not a sheet, and subscribing to it would be a guaranteed 404 per mount.
@@ -1269,6 +1294,7 @@ function ConnectedShell({
         <div className="arbor-appbar-spacer" />
         {snap && (
           <div className="arbor-appbar-actions">
+            <PresenceStack viewers={viewers} self={snap.actor} />
             <SubscriptionControl
               sheet={sheetName}
               subscribed={snap.viewer?.subscribed ?? false}
