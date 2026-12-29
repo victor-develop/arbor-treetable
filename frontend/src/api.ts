@@ -859,6 +859,10 @@ export type ArborClient = {
   // funnel through post(). `reopen` is resolve with resolved=false. All optional
   // so a mocked client implements only the subset it exercises.
   listCellComments?: (sheet: string, node: string, column: string) => Promise<CellComment[]>;
+  // Presence: the distinct users with this sheet open right now, the caller
+  // included (the UI hides itself). Refetched on each `presence` realtime
+  // signal. Optional: a backend with no realtime has nothing to report.
+  sheetViewers?: (sheet: string) => Promise<string[]>;
   addCellComment?: (
     sheet: string,
     node: string,
@@ -1124,6 +1128,14 @@ export const api: ArborClient = {
     const res = await fetchImpl(`/api/method/arbor.list_cell_comments?${qs}`, { headers });
     if (!res.ok) throw new Error(`list_cell_comments failed: ${res.status}`);
     return unwrap<CellComment[]>(await res.json());
+  },
+
+  sheetViewers: async (sheet) => {
+    const headers = await authHeaderProvider();
+    const qs = new URLSearchParams({ sheet }).toString();
+    const res = await fetchImpl(`/api/method/arbor.sheet_viewers?${qs}`, { headers });
+    if (!res.ok) throw new Error(`sheet_viewers failed: ${res.status}`);
+    return unwrap<string[]>(await res.json());
   },
 
   addCellComment: (sheet, node, column, body, opts) =>

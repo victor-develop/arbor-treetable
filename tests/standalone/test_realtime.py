@@ -60,6 +60,8 @@ def test_can_deliver_filters_per_subscriber():
         hub.bind_loop(asyncio.get_running_loop())
         a = hub.subscribe("s1", actor(ALICE))
         b = hub.subscribe("s1", actor(BOB))
+        await asyncio.sleep(0)
+        _drain(a)  # BOB's arrival announced itself to ALICE
         delivered = hub.publish("s1", "comments", can_deliver=lambda act: act.user == ALICE)
         await asyncio.sleep(0)
         assert delivered == 1
@@ -111,6 +113,131 @@ def test_publish_without_a_bound_loop_is_a_noop_not_an_error():
     assert hub.publish("s1", "comments") == 0
 
 
+# ---------------------------------------------------------------------------
+# Presence: who else has the sheet open.
+# ---------------------------------------------------------------------------
+CAROL = "carol@example.com"
+
+
+def _drain(sub) -> list[str]:
+    out = []
+    while not sub.queue.empty():
+        out.append(sub.queue.get_nowait()["kind"])
+    return out
+
+
+def test_viewers_lists_distinct_users_per_sheet():
+    async def scenario():
+        hub = SignalHub()
+        hub.bind_loop(asyncio.get_running_loop())
+        hub.subscribe("s1", actor(BOB))
+        hub.subscribe("s1", actor(ALICE))
+        hub.subscribe("s2", actor(CAROL))
+        assert hub.viewers("s1") == [ALICE, BOB]
+        assert hub.viewers("s2") == [CAROL]
+        assert hub.viewers("nope") == []
+
+    asyncio.run(scenario())
+
+
+def test_two_tabs_of_one_user_count_once_and_unsubscribe_removes():
+    async def scenario():
+        hub = SignalHub()
+        hub.bind_loop(asyncio.get_running_loop())
+        tab1 = hub.subscribe("s1", actor(ALICE))
+        tab2 = hub.subscribe("s1", actor(ALICE))
+        assert hub.viewers("s1") == [ALICE]
+        hub.unsubscribe(tab1.sid)
+        assert hub.viewers("s1") == [ALICE]  # the other tab is still open
+        hub.unsubscribe(tab2.sid)
+        assert hub.viewers("s1") == []
+
+    asyncio.run(scenario())
+
+
+def test_arrival_and_departure_signal_presence_to_the_OTHER_subscribers():
+    async def scenario():
+        hub = SignalHub()
+        hub.bind_loop(asyncio.get_running_loop())
+        a = hub.subscribe("s1", actor(ALICE))
+        elsewhere = hub.subscribe("s2", actor(CAROL))
+        b = hub.subscribe("s1", actor(BOB))
+        await asyncio.sleep(0)
+        assert _drain(a) == ["presence"]
+        assert _drain(b) == []  # nobody tells you that you arrived
+        assert _drain(elsewhere) == []
+
+        hub.unsubscribe(b.sid)
+        await asyncio.sleep(0)
+        assert _drain(a) == ["presence"]
+        assert _drain(elsewhere) == []
+
+    asyncio.run(scenario())
+
+
+def test_presence_signal_carries_no_names():
+    async def scenario():
+        hub = SignalHub()
+        hub.bind_loop(asyncio.get_running_loop())
+        a = hub.subscribe("s1", actor(ALICE))
+        hub.subscribe("s1", actor(BOB))
+        await asyncio.sleep(0)
+        assert a.queue.get_nowait() == {"kind": "presence", "sheet": "s1"}
+
+    asyncio.run(scenario())
+
+
+def test_a_second_tab_or_closing_one_of_two_is_not_announced():
+    """Only a change in WHO is viewing is worth waking anyone for — a reconnect
+    loop or an extra tab must not turn into a stream of refetches for others."""
+
+    async def scenario():
+        hub = SignalHub()
+        hub.bind_loop(asyncio.get_running_loop())
+        b = hub.subscribe("s1", actor(BOB))
+        tab1 = hub.subscribe("s1", actor(ALICE))
+        await asyncio.sleep(0)
+        _drain(b)
+        tab2 = hub.subscribe("s1", actor(ALICE))
+        hub.unsubscribe(tab1.sid)
+        await asyncio.sleep(0)
+        assert _drain(b) == []
+        hub.unsubscribe(tab2.sid)
+        await asyncio.sleep(0)
+        assert _drain(b) == ["presence"]
+
+    asyncio.run(scenario())
+
+
+def test_unsubscribe_is_idempotent_and_does_not_reannounce():
+    async def scenario():
+        hub = SignalHub()
+        hub.bind_loop(asyncio.get_running_loop())
+        a = hub.subscribe("s1", actor(ALICE))
+        b = hub.subscribe("s1", actor(BOB))
+        hub.unsubscribe(b.sid)
+        await asyncio.sleep(0)
+        _drain(a)
+        hub.unsubscribe(b.sid)
+        await asyncio.sleep(0)
+        assert _drain(a) == []
+
+    asyncio.run(scenario())
+
+
+def test_presence_without_a_bound_loop_does_not_break_subscribe_or_unsubscribe():
+    hub = SignalHub()
+
+    async def scenario():
+        a = hub.subscribe("s1", actor(ALICE))
+        b = hub.subscribe("s1", actor(BOB))
+        hub.unsubscribe(b.sid)
+        hub.unsubscribe(a.sid)
+
+    asyncio.run(scenario())
+    assert hub.viewers("s1") == []
+
+
 def test_wire_format():
     assert format_event("comments") == "event: comments\ndata: 1\n\n"
     assert format_comment("ping") == ": ping\n\n"
@@ -160,6 +287,55 @@ def test_events_404s_an_unknown_sheet(client):
     login(client, ALICE)
     with client.stream("GET", "/api/method/arbor.events?sheet=nope") as r:
         assert r.status_code == 404
+
+
+def test_sheet_viewers_gate_matches_the_snapshot(client):
+    """Unauthenticated and no-such-sheet answer exactly as the snapshot does."""
+    snap = client.get("/api/method/arbor.get_sheet_snapshot?sheet=s1")
+    viewers = client.get("/api/method/arbor.sheet_viewers?sheet=s1")
+    assert snap.status_code == 401
+    assert (viewers.status_code, viewers.json()) == (snap.status_code, snap.json())
+
+    login(client, ALICE)
+    snap = client.get("/api/method/arbor.get_sheet_snapshot?sheet=nope")
+    viewers = client.get("/api/method/arbor.sheet_viewers?sheet=nope")
+    assert snap.status_code == 404
+    assert (viewers.status_code, viewers.json()) == (snap.status_code, snap.json())
+
+
+def test_sheet_viewers_lists_live_streams_including_the_caller(client):
+    from arbor.standalone.realtime import hub
+
+    login(client, ALICE)
+    make_sheet(client, "s1")
+    assert msg(client.get("/api/method/arbor.sheet_viewers?sheet=s1")) == []
+
+    subs = [hub.subscribe("s1", actor(BOB)), hub.subscribe("s1", actor(ALICE))]
+    subs.append(hub.subscribe("s1", actor(BOB)))
+    try:
+        assert msg(client.get("/api/method/arbor.sheet_viewers?sheet=s1")) == [ALICE, BOB]
+    finally:
+        for sub in subs:
+            hub.unsubscribe(sub.sid)
+    assert msg(client.get("/api/method/arbor.sheet_viewers?sheet=s1")) == []
+
+
+def test_sheet_viewers_respects_an_agent_token_scope(client):
+    """A sheet-scoped token is refused outside its sheets, like the snapshot."""
+    login(client, ALICE)
+    make_sheet(client, "s1")
+    make_sheet(client, "s2")
+    resp = client.post(
+        "/api/method/arbor.issue_agent_token", json={"label": "t", "sheets": ["s1"]}
+    )
+    assert resp.status_code == 200, resp.text
+    token = resp.json()["message"]["token"]
+    headers = {"X-Arbor-Agent-Token": token}
+    assert client.get("/api/method/arbor.sheet_viewers?sheet=s1", headers=headers).status_code == 200
+    snap = client.get("/api/method/arbor.get_sheet_snapshot?sheet=s2", headers=headers)
+    viewers = client.get("/api/method/arbor.sheet_viewers?sheet=s2", headers=headers)
+    assert snap.status_code == 403
+    assert viewers.status_code == snap.status_code
 
 
 def test_stream_frames_flushes_then_emits_then_heartbeats():
@@ -256,7 +432,7 @@ def captured(monkeypatch):
 
     calls: list[dict] = []
 
-    def fake_publish(sheet, kind, can_deliver=None):
+    def fake_publish(sheet, kind, can_deliver=None, exclude=None):
         calls.append({"sheet": sheet, "kind": kind, "can_deliver": can_deliver})
         return 0
 

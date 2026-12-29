@@ -29,9 +29,12 @@ const GIVE_UP_AFTER_MS = 5 * 60 * 1000;
 //   comments -> the cell comment badges (and the open thread)
 //   sheet    -> the snapshot: cell values, structure, column config and order
 //   crs      -> the change-request inbox
-export type RealtimeKind = "comments" | "sheet" | "crs";
+//   presence -> who else has the sheet open. Also fired on every (re)connect:
+//               a stream that was down missed arrivals and departures, and the
+//               server only announces a user to streams that already existed.
+export type RealtimeKind = "comments" | "sheet" | "crs" | "presence";
 
-const KINDS: RealtimeKind[] = ["comments", "sheet", "crs"];
+const KINDS: RealtimeKind[] = ["comments", "sheet", "crs", "presence"];
 
 export function useRealtime(
   sheet: string | null | undefined,
@@ -100,7 +103,10 @@ export function useRealtime(
       healthySince = Date.now();
       failingSince = null;
     };
-    source.addEventListener("open", markHealthy);
+    source.addEventListener("open", () => {
+      markHealthy();
+      fire("presence");
+    });
     for (const kind of KINDS) {
       source.addEventListener(kind, () => {
         markHealthy(); // a delivered signal proves the stream is alive
