@@ -2412,6 +2412,23 @@ async def sheet_events(request: Request, sheet: str):
     )
 
 
+@app.get("/api/method/arbor.sheet_viewers")
+def sheet_viewers(request: Request, sheet: str, session: Session = Depends(get_db)):
+    """The distinct users with this sheet open right now (live SSE streams).
+
+    This is what a ``presence`` signal tells the client to refetch. Gated
+    exactly like ``get_sheet_snapshot`` (auth, agent-token scope, existence),
+    because who is reading a sheet is only for people who may read it. Nobody
+    is excluded here; the client hides itself.
+    """
+    repo = _repo(session)
+    actor = _actor(request, repo)
+    _enforce_agent_scope(request, session, actor, "getSheetSnapshot", {"sheet": sheet})
+    if session.get(m.Sheet, sheet) is None:
+        raise HTTPException(status_code=404, detail=f"No such sheet {sheet}")
+    return _msg(hub.viewers(sheet))
+
+
 # ---- process / SLA reads (Area 3) ---------------------------------------------------
 def _process_view_dict(repo: SQLRepository, actor: Actor, process) -> dict[str, Any]:
     """Process metadata + the ONE pure per-rule view builder (read-ACL redaction

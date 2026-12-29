@@ -174,7 +174,7 @@ describe("useRealtime", () => {
       source.emit("error");
     });
     expect(source.closed).toBe(false);
-    expect(onSignal).toHaveBeenCalledTimes(1);
+    expect(onSignal.mock.calls.filter((c) => c[0] === "comments")).toHaveLength(1);
   });
 
   it("re-arms on becoming visible again after giving up", () => {
@@ -215,6 +215,37 @@ describe("useRealtime", () => {
       vi.advanceTimersByTime(500);
     });
     expect(onSignal.mock.calls.map((c) => c[0]).sort()).toEqual(["crs", "sheet"]);
+  });
+
+  it("delivers a presence signal to the callback", () => {
+    const onSignal = vi.fn();
+    renderHook(() => useRealtime("s1", onSignal));
+    act(() => {
+      latest().emit("presence");
+      vi.advanceTimersByTime(500);
+    });
+    expect(onSignal).toHaveBeenCalledWith("presence");
+  });
+
+  it("asks for a presence refetch on every (re)connect", () => {
+    // A stream that was down missed arrivals and departures; the server only
+    // announces a newcomer to streams that already existed.
+    const onSignal = vi.fn();
+    renderHook(() => useRealtime("s1", onSignal));
+    const source = latest();
+    act(() => {
+      source.emit("open");
+      vi.advanceTimersByTime(500);
+    });
+    expect(onSignal).toHaveBeenCalledTimes(1);
+    expect(onSignal).toHaveBeenLastCalledWith("presence");
+    act(() => {
+      source.emit("error");
+      source.emit("open");
+      vi.advanceTimersByTime(500);
+    });
+    expect(onSignal).toHaveBeenCalledTimes(2);
+    expect(onSignal).toHaveBeenLastCalledWith("presence");
   });
 
   it("coalesces PER KIND, so one kind cannot swallow another", () => {

@@ -29,6 +29,15 @@ each have their own hub (a client on the old one misses the new one's writes
 until ``EventSource`` reconnects), and adding ``--workers`` later would silently
 halve delivery. Both are properties of the deployment, not bugs to code around
 here — but a second process REQUIRES a shared bus before it is safe.
+
+Presence ("who else is viewing") falls out of the same bookkeeping: the hub
+already knows each stream's sheet and Actor, so the viewer list is just the
+distinct ``actor.user`` values subscribed to a sheet. It follows the same rule
+as every other signal: a ``presence`` marker carries no names, and the client
+refetches the list through an endpoint gated like the sheet snapshot. The
+marker is sent only when a USER arrives or leaves (their first stream opens,
+their last one closes) — a second tab, or one tab of two closing, changes
+nothing anyone can see.
 """
 
 from __future__ import annotations
@@ -87,19 +96,43 @@ class SignalHub:
     def subscribe(self, sheet: str, actor: Actor) -> Subscription:
         queue: "asyncio.Queue[dict[str, Any]]" = asyncio.Queue(maxsize=QUEUE_MAXSIZE)
         with self._lock:
+            arrived = not self._has_viewer(sheet, actor.user)
             self._next_sid += 1
             sub = Subscription(sid=self._next_sid, sheet=sheet, actor=actor, queue=queue)
             self._subs[sub.sid] = sub
+        if arrived:
+            self._announce_presence(sheet, exclude=sub.sid)
         return sub
 
     def unsubscribe(self, sid: int) -> None:
+        """Drop a stream. Never raises: it runs in the stream's ``finally``."""
         with self._lock:
-            self._subs.pop(sid, None)
+            sub = self._subs.pop(sid, None)
+            left = sub is not None and not self._has_viewer(sub.sheet, sub.actor.user)
+        if sub is not None and left:
+            self._announce_presence(sub.sheet)
 
     @property
     def subscriber_count(self) -> int:
         with self._lock:
             return len(self._subs)
+
+    def viewers(self, sheet: str) -> list[str]:
+        """The distinct users (effective identity) with a live stream on ``sheet``."""
+        with self._lock:
+            return sorted({s.actor.user for s in self._subs.values() if s.sheet == sheet})
+
+    def _has_viewer(self, sheet: str, user: str) -> bool:
+        # Caller holds the lock.
+        return any(s.sheet == sheet and s.actor.user == user for s in self._subs.values())
+
+    def _announce_presence(self, sheet: str, exclude: int | None = None) -> None:
+        # Sheet-wide and ungated: every subscriber already passed the sheet's
+        # read gate, which is the same gate the viewer list sits behind.
+        try:
+            self.publish(sheet, "presence", exclude=exclude)
+        except Exception:
+            logger.exception("realtime: failed to announce presence on %s", sheet)
 
     # -- publishing --------------------------------------------------------
     def publish(
@@ -107,6 +140,7 @@ class SignalHub:
         sheet: str,
         kind: str,
         can_deliver: Optional[Callable[[Actor], bool]] = None,
+        exclude: int | None = None,
     ) -> int:
         """Signal ``kind`` to every subscriber of ``sheet``; returns the count.
 
@@ -115,14 +149,17 @@ class SignalHub:
         whether this particular change is visible to them. Omitted means the
         change is sheet-wide and visible to anyone who can already read the
         sheet. It is called from the PUBLISHER's thread, so it may use the
-        publisher's session.
+        publisher's session. ``exclude`` skips one subscription by sid (the
+        stream whose own arrival is being announced).
 
         Safe to call with no loop bound (tests, or a publish during shutdown):
         it becomes a no-op rather than an error, because a lost dirty marker is
         recoverable and a 500 on a comment write is not.
         """
         with self._lock:
-            targets = [s for s in self._subs.values() if s.sheet == sheet]
+            targets = [
+                s for s in self._subs.values() if s.sheet == sheet and s.sid != exclude
+            ]
         if not targets:
             return 0
         if can_deliver is not None:

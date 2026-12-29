@@ -93,7 +93,7 @@ describe("SelectSplitCell", () => {
         options={statusOptions}
         canEdit={false}
         label="Status"
-        approver="maya@acme.dev"
+        approval="maya@acme.dev approves"
         onCommit={onCommit}
       />,
     );

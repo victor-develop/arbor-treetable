@@ -32,6 +32,9 @@ export type SnapshotColumn = {
   // ACL hint from the server — the UI renders edit-vs-suggest from this, never
   // re-deriving ACL (ARCHITECTURE §4.3).
   can_edit: boolean;
+  // Everyone who may approve a suggestion here (owner + editors). Suggestions
+  // are routed to column_owner. Absent from older servers.
+  approvers?: string[];
   // schema config (optional; present for select-split columns)
   options?: SelectOptions | null;
   width?: number;
@@ -856,6 +859,10 @@ export type ArborClient = {
   // funnel through post(). `reopen` is resolve with resolved=false. All optional
   // so a mocked client implements only the subset it exercises.
   listCellComments?: (sheet: string, node: string, column: string) => Promise<CellComment[]>;
+  // Presence: the distinct users with this sheet open right now, the caller
+  // included (the UI hides itself). Refetched on each `presence` realtime
+  // signal. Optional: a backend with no realtime has nothing to report.
+  sheetViewers?: (sheet: string) => Promise<string[]>;
   addCellComment?: (
     sheet: string,
     node: string,
@@ -1121,6 +1128,14 @@ export const api: ArborClient = {
     const res = await fetchImpl(`/api/method/arbor.list_cell_comments?${qs}`, { headers });
     if (!res.ok) throw new Error(`list_cell_comments failed: ${res.status}`);
     return unwrap<CellComment[]>(await res.json());
+  },
+
+  sheetViewers: async (sheet) => {
+    const headers = await authHeaderProvider();
+    const qs = new URLSearchParams({ sheet }).toString();
+    const res = await fetchImpl(`/api/method/arbor.sheet_viewers?${qs}`, { headers });
+    if (!res.ok) throw new Error(`sheet_viewers failed: ${res.status}`);
+    return unwrap<string[]>(await res.json());
   },
 
   addCellComment: (sheet, node, column, body, opts) =>
