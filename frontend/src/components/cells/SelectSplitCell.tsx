@@ -103,7 +103,7 @@ export function SelectSplitCell({
   options,
   canEdit,
   label = "Value",
-  approver,
+  approval,
   budget,
   onCommit,
 }: {
@@ -112,8 +112,8 @@ export function SelectSplitCell({
   options?: SelectOptions | null;
   canEdit: boolean;
   label?: string;
-  // Who approves a suggestion here (the column owner), when known.
-  approver?: string;
+  // Who approves a suggestion here ("Maya approves"), when known.
+  approval?: string;
   // Pixel room for pills at rest (multi overflows into "+N").
   budget?: number;
   onCommit: (next: string[]) => void;
@@ -326,8 +326,8 @@ export function SelectSplitCell({
         <div className="arbor-select-head" data-testid="select-suggest-head">
           <div className="arbor-select-head-t">Suggest a change · {label}</div>
           <div className="arbor-select-head-s">
-            {approver
-              ? `${approver} approves. Nothing changes until then.`
+            {approval
+              ? `${approval}. Nothing changes until then.`
               : "Your change will be sent as a suggestion."}
           </div>
         </div>

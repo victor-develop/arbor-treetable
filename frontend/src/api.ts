@@ -32,6 +32,9 @@ export type SnapshotColumn = {
   // ACL hint from the server — the UI renders edit-vs-suggest from this, never
   // re-deriving ACL (ARCHITECTURE §4.3).
   can_edit: boolean;
+  // Everyone who may approve a suggestion here (owner + editors). Suggestions
+  // are routed to column_owner. Absent from older servers.
+  approvers?: string[];
   // schema config (optional; present for select-split columns)
   options?: SelectOptions | null;
   width?: number;

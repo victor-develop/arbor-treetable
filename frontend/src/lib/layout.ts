@@ -14,7 +14,7 @@ export const LONG_MAX = 560;
 export const GUTTER = 22;
 export const INDENT = 20;
 const CHEVRON = 24;
-const LABEL_CHROME = 12 + 56;
+const LABEL_CHROME = 12 + 16;
 
 // Approximate rendered width of `text` at `px` (Inter-ish metrics). Wide
 // (CJK / fullwidth) glyphs count ~1em, capitals ~0.68em, the rest ~0.56em.
@@ -95,13 +95,24 @@ export function isSuggestOnly(c: SnapshotColumn): boolean {
 // The header must fit its label (12px semibold) plus the "suggest" badge when
 // the viewer can only suggest there.
 export const SUGGEST_BADGE = 64;
+// Header chrome beside the label: th padding plus the drag grip and its gap.
+const HEADER_CHROME = 24 + 18;
 export function headerWidth(c: SnapshotColumn): number {
   const label = Math.ceil(textWidth(c.label ?? "", 12) * 1.06);
-  return label + 24 + (isSuggestOnly(c) ? SUGGEST_BADGE : 0);
+  return label + HEADER_CHROME + (isSuggestOnly(c) ? SUGGEST_BADGE : 0);
+}
+
+// Plain text columns fit their widest value, clamped TEXT_MIN..TEXT_MAX.
+export const TEXT_MIN = 120;
+export const TEXT_MAX = 240;
+export function textColumnWidth(values: string[]): number {
+  const widest = values.reduce((w, v) => Math.max(w, textWidth(v)), 0);
+  return clamp(widest + CELL_CHROME, TEXT_MIN, TEXT_MAX);
 }
 
 // Fixed width for short typed columns; null = long text (takes leftover space).
-export function fixedColumnWidth(c: SnapshotColumn): number | null {
+// `sample` is the column's visible values; without it text columns get 180.
+export function fixedColumnWidth(c: SnapshotColumn, sample?: string[]): number | null {
   let w: number;
   switch (c.type) {
     case "number":
@@ -114,7 +125,7 @@ export function fixedColumnWidth(c: SnapshotColumn): number | null {
     case "multiline-text":
       return null;
     default:
-      w = 180;
+      w = sample ? textColumnWidth(sample) : 180;
   }
   return Math.max(w, headerWidth(c));
 }
@@ -150,9 +161,10 @@ export function layoutColumns(
   autoLabelWidth: number,
   viewportWidth: number,
   extra = 0,
+  samples?: Record<string, string[]>,
 ): ColumnLayout {
   const label = labelColumn?.width ?? autoLabelWidth;
-  const fixed = dataColumns.map((c) => c.width ?? fixedColumnWidth(c));
+  const fixed = dataColumns.map((c) => c.width ?? fixedColumnWidth(c, samples?.[c.name]));
   const flexCount = fixed.filter((w) => w === null).length;
   const used = label + extra + fixed.reduce<number>((n, w) => n + (w ?? 0), 0);
   const flex = flexCount

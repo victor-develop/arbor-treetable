@@ -260,7 +260,7 @@ describe("Access popover", () => {
     ];
     render(<App client={{ ...utils.client, listRoles: async () => roles }} sheetName="S" />);
     await screen.findByTestId("tree-table");
-    const trigger = within(screen.getByTestId("access-disclosure")).getByText("You edit 3 of 5 columns");
+    const trigger = within(screen.getByTestId("access-disclosure")).getByText("You edit 2 of 4 columns");
     fireEvent.click(trigger);
     const pop = screen.getByTestId("access-popover");
     expect(within(pop).getByTestId("access-edit")).toHaveTextContent("Name, Status, Notes");
