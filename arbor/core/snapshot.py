@@ -41,6 +41,7 @@ def serialize_snapshot(
     col_list = list(columns)
     node_list = list(nodes)
     can_edit_col = acl_hints.get("can_edit_column", {})
+    approvers_by_col = acl_hints.get("column_approvers", {})
     can_struct = acl_hints.get("can_change_structure", {})
 
     serialized_columns = [
@@ -53,6 +54,9 @@ def serialize_snapshot(
             "column_owner": c.column_owner,
             "editors": list(c.editors or []),
             "can_edit": bool(can_edit_col.get(c.name, False)),
+            # Everyone who may approve a suggestion on this column (owner +
+            # editors, roles expanded); suggestions are routed to the owner.
+            "approvers": list(approvers_by_col.get(c.name) or [c.column_owner]),
             # Read-ACL (Feature 3): the caller has ALREADY filtered ``columns``
             # through ``visible_columns``, so every serialized column is readable
             # by definition (can_read always True). ``read_level`` is carried for

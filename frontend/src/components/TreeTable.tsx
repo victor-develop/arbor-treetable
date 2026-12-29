@@ -17,6 +17,7 @@ import {
 import type { CellCommentSummary, SnapshotColumn, SnapshotNode } from "../api";
 import { buildVisibleRows, computeMove, type DropPosition } from "../lib/tree";
 import { isSuggestOnly, labelColumnWidth, layoutColumns, nodeLabelText } from "../lib/layout";
+import { approvalText, approversOf } from "../lib/access";
 import { TreeRow } from "./TreeRow";
 import { GearIcon, PencilIcon } from "./icons";
 
@@ -256,12 +257,23 @@ export function TreeTable(props: TreeTableProps): JSX.Element {
     return labelColumnWidth(all, (r) => nodeLabelText(r.node, labelColumn));
   }, [measureFrom, labelColumn]);
   const labelCol = labelColumn ? columns.find((c) => c.name === labelColumn) : undefined;
+  const samples = useMemo(() => {
+    const out: Record<string, string[]> = {};
+    for (const c of dataColumns) {
+      out[c.name] = measureFrom.map((n) => {
+        const v = n.values[c.name];
+        return v == null ? "" : Array.isArray(v) ? v.join(", ") : String(v);
+      });
+    }
+    return out;
+  }, [measureFrom, columns]);
   const layout = layoutColumns(
     labelCol,
     dataColumns,
     autoLabelWidth,
     viewportWidth,
     ghostIndex !== null ? GHOST_WIDTH : 0,
+    samples,
   );
 
   const handleDrop = (target: SnapshotNode, position: DropPosition) => {
@@ -537,14 +549,16 @@ const GHOST_WIDTH = 180;
 // Header tag on a column the viewer can only suggest on. Width is reserved by
 // lib/layout (SUGGEST_BADGE) whether or not it shows, so modes share geometry.
 function SuggestBadge({ column }: { column: SnapshotColumn }): JSX.Element {
-  const owner = column.column_owner;
+  const approval = approvalText(column);
+  const all = approversOf(column);
   return (
     <span
       className="arbor-col-suggest"
       data-testid={`col-suggest-${column.field}`}
       title={
-        owner
-          ? `Owned by ${owner}. Your changes here become suggestions that ${owner} approves.`
+        approval
+          ? `Your changes here become suggestions. ${approval}` +
+            (all.length > 2 ? ` (${all.join(", ")}).` : ".")
           : "Your changes here become suggestions."
       }
     >

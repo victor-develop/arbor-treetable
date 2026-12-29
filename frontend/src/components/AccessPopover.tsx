@@ -54,8 +54,8 @@ export function AccessPopover({
         <section className="arbor-access-sec" data-testid="access-suggest">
           <h4 className="is-suggest">You can suggest</h4>
           {suggest.map((g) => (
-            <p key={g.approver}>
-              <b>{names(g.columns)}</b> → {g.approver} approves
+            <p key={g.approval}>
+              <b>{names(g.columns)}</b> → {g.approval}
             </p>
           ))}
           {!ownsSheet && (

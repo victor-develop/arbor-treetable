@@ -87,7 +87,7 @@ describe("TreeTable render", () => {
     const cols = Array.from(container.querySelectorAll("colgroup col"));
     expect(cols[0]).toHaveClass("arbor-col-label"); // label col
     const widthOf = (i: number) => (cols[i] as HTMLElement).style.width;
-    expect(widthOf(1)).toBe("180px");
+    expect(widthOf(1)).toBe("120px"); // text: fits its values (none here → 120 floor)
     expect(widthOf(2)).toBe("112px");
     expect(widthOf(3)).toBe("88px"); // single-select-split (no options → minimum)
     expect(widthOf(4)).toBe("88px"); // multi-select-split (no options → minimum)

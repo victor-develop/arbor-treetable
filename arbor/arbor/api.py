@@ -596,7 +596,9 @@ def get_sheet_snapshot(sheet: str, actor: Optional[Actor] = None) -> dict[str, A
     # pending marks / the values loop) so a comment on a forbidden column never
     # leaks into another viewer's grid. ONE grouped query over Arbor Cell Comment,
     # never N+1 per cell.
-    comments = _cell_comment_marks(sheet, {c.name for c in columns}, node_names)
+    comments = _cell_comment_marks(
+        sheet, {c.name for c in columns}, node_names, {c.field: c.name for c in all_columns}
+    )
 
     acl_hints = _acl_hints(actor, repo, sheet, columns, nodes)
     # Boolean-only "your column list is not the whole schema" hint (see
@@ -641,8 +643,11 @@ def _pending_cell_marks(
     proposed ``value`` is included because the column is readable by this viewer
     (and the value becomes its committed content on approval anyway)."""
     marks: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    # Older requests may name the column by field key; markers key on the id.
+    id_by_field = {c.field: c.name for c in repo.list_columns(sheet)}
 
     def _add(node: Any, column: Any, value: Any, cr_name: str, requester: Any) -> None:
+        column = id_by_field.get(column, column)
         if not node or not column or column not in visible_col_names:
             return
         marks.setdefault((node, column), []).append(
@@ -669,8 +674,20 @@ def _pending_cell_marks(
     return marks
 
 
+def _column_spellings(repo: Any, sheet: str, column: str) -> list[str]:
+    """Both ways a stored comment may name this column (id and field key)."""
+    try:
+        col = repo.get_column(sheet, column)
+    except Exception:
+        return [column]
+    return list({column, col.name, col.field})
+
+
 def _cell_comment_marks(
-    sheet: str, visible_col_names: set[str], node_names: set[str]
+    sheet: str,
+    visible_col_names: set[str],
+    node_names: set[str],
+    id_by_field: dict[str, str] | None = None,
 ) -> dict[tuple[str, str], dict[str, int]]:
     """``{(node, column): {open, resolved, unresolved}}`` — the per-cell comment
     summary the grid renders a glyph off (Area 2).
@@ -693,9 +710,10 @@ def _cell_comment_marks(
         fields=["node", "column", "resolved"],
     )
     for r in rows:
-        if r.column not in visible_col_names or r.node not in node_names:
+        column = (id_by_field or {}).get(r.column, r.column)
+        if column not in visible_col_names or r.node not in node_names:
             continue
-        key = (r.node, r.column)
+        key = (r.node, column)
         summary = marks.setdefault(key, {"open": 0, "resolved": 0, "unresolved": 0})
         if r.resolved:
             summary["resolved"] += 1
@@ -812,10 +830,8 @@ def _acl_hints(actor, repo, sheet, columns, nodes) -> dict[str, Any]:
     """Compute the edit/structure affordances the thin React shell renders from
     (ARCHITECTURE §2.3 can_edit_cell / can_change_structure). Reuses the ONE
     ACL resolver — no re-implementation."""
-    can_edit_column = {
-        c.name: actor.user in resolve_column_approvers(repo, sheet, c.name)
-        for c in columns
-    }
+    column_approvers = {c.name: resolve_column_approvers(repo, sheet, c.name) for c in columns}
+    can_edit_column = {name: actor.user in who for name, who in column_approvers.items()}
     can_change_structure = {
         n.name: actor.user == resolve_structural_approver(repo, sheet, n.name)
         for n in nodes
@@ -850,6 +866,7 @@ def _acl_hints(actor, repo, sheet, columns, nodes) -> dict[str, Any]:
     ]
     return {
         "can_edit_column": can_edit_column,
+        "column_approvers": {name: sorted(who) for name, who in column_approvers.items()},
         "can_change_structure": can_change_structure,
         "actor": actor.user,
         "can_add_column": can_add_column,
@@ -2485,7 +2502,12 @@ def list_cell_comments(sheet, node, column):
     # preserved for audit but never shown in the drawer).
     rows = frappe.get_all(
         "Arbor Cell Comment",
-        filters={"sheet": sheet, "node": node, "column": column, "deleted": 0},
+        filters={
+            "sheet": sheet,
+            "node": node,
+            "column": ["in", _column_spellings(repo, sheet, column)],
+            "deleted": 0,
+        },
         fields=[
             "name", "thread_root", "parent_comment", "author", "body", "mentions",
             "resolved", "resolved_by", "resolved_at", "creation",
