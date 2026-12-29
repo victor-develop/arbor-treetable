@@ -61,7 +61,7 @@ def test_can_deliver_filters_per_subscriber():
         a = hub.subscribe("s1", actor(ALICE))
         b = hub.subscribe("s1", actor(BOB))
         await asyncio.sleep(0)
-        _drain(a)  # BOB's arrival announced itself to ALICE
+        _drain(a)
         delivered = hub.publish("s1", "comments", can_deliver=lambda act: act.user == ALICE)
         await asyncio.sleep(0)
         assert delivered == 1
@@ -113,9 +113,6 @@ def test_publish_without_a_bound_loop_is_a_noop_not_an_error():
     assert hub.publish("s1", "comments") == 0
 
 
-# ---------------------------------------------------------------------------
-# Presence: who else has the sheet open.
-# ---------------------------------------------------------------------------
 CAROL = "carol@example.com"
 
 

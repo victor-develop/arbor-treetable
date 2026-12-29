@@ -26,20 +26,17 @@ test("each viewer sees the other; leaving clears the avatar", async ({ browser }
   await nameInput.press("Enter");
   await expect(ann).toHaveURL(new RegExp(`sheet=${sheet}`));
   await expect(ann.getByTestId("sheet-name")).toBeVisible();
-  // Alone: nothing to show.
   await expect(ann.getByTestId("presence-stack")).toHaveCount(0);
 
   const ben = await signIn(browser, BEN);
   await ben.goto(`/?sheet=${sheet}`);
   await expect(ben.getByTestId("sheet-name")).toBeVisible();
 
-  // Each sees only the other.
   await expect(ben.getByRole("group", { name: `Also viewing: ${ANN}` })).toBeVisible();
   await expect(ann.getByRole("group", { name: `Also viewing: ${BEN}` })).toBeVisible();
   await expect(ann.getByTestId("presence-avatar")).toHaveCount(1);
   await expect(ben.getByTestId("presence-avatar")).toHaveCount(1);
 
-  // Ben leaves: his stream ends, the hub announces it, Ann refetches.
   await ben.context().close();
   await expect(ann.getByTestId("presence-stack")).toHaveCount(0);
 
