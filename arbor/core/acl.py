@@ -60,9 +60,9 @@ def is_valid_domain_principal(principal: str) -> bool:
 def user_is_at_domain(user: str, domain: str) -> bool:
     """Whether ``user``'s email sits at exactly ``domain``.
 
-    Exact, not suffix: ``domain:aftership.com`` must NOT admit
-    ``someone@evil-aftership.com`` (a suffix match would) nor
-    ``someone@corp.aftership.com`` (a subdomain is a different organization
+    Exact, not suffix: ``domain:example.com`` must NOT admit
+    ``someone@evil-example.com`` (a suffix match would) nor
+    ``someone@corp.example.com`` (a subdomain is a different organization
     boundary, and admitting it silently widens the grant).
     """
     if not isinstance(user, str) or "@" not in user:
