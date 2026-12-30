@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.1 — 2026-12-30
+
+No functional changes; the code is identical to 0.5.0 apart from the edits below.
+
+- Removed a personal work email and company / private-repository names from
+  tests, a docstring and the design notes. The webhook bench tests read the demo
+  admin from `ARBOR_DEMO_ADMIN` (default `admin@example.com`), like the demo seed.
+- The repository history was rewritten to remove the same strings from earlier
+  commits, so commit hashes changed. If you cloned before this release, re-clone
+  (or `git fetch` and reset your branches onto the new `main`). The 0.5.0 release
+  was withdrawn and is replaced by this one.
+
 ## 0.5.0 — 2026-12-29
 
 A redesign of the sheet page, plus fixes found while using it.
