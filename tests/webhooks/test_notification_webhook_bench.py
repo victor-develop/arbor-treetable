@@ -30,6 +30,8 @@ signed delivery row + its retry state — not a live HTTP round-trip.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 pytestmark = pytest.mark.bench
@@ -49,7 +51,8 @@ except ModuleNotFoundError:  # pragma: no cover - bench-layout fallback
 # ACME's structural_owner is a System Manager (admin); WIDE's is a non-admin owner;
 # bob is neither. These personas exist on the seeded dev site (mirrors the sibling
 # controller bench so the two files share ONE identity model).
-ADMIN = "admin@example.com"
+# The demo seed's admin (see demo/showcase/seed.py resolve_admin).
+ADMIN = os.environ.get("ARBOR_DEMO_ADMIN", "admin@example.com")
 OTHER = "bob.demo@arbor.example"
 SHEET = "ACME"
 

@@ -7,7 +7,7 @@ workstream owns a disjoint file set, and shared primitives are built before thei
 Standing constraints preserved throughout:
 - PUBLIC repo (`victor-develop/arbor-treetable`) stays OSS-clean — zero vendor/SDK
   strings (guarded by `tests/auth/test_auth_seam.py`). All three areas are OSS-public; only the
-  SSO wrapper stays in the private overlay (`arbor-sso-overlay`) and needs no change.
+  SSO wrapper stays in the private SSO overlay repo and needs no change.
 - The closed 11-`EventType` set (`arbor/core/types.py::EVENT_TYPES`) is NOT extended by any area.
 - The ONE executor + ONE ACL resolver remain the single sources of truth. New registry
   capabilities are registered in the registry AND `hooks.override_whitelisted_methods` in the

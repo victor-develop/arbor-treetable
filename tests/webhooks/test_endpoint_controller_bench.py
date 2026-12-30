@@ -9,6 +9,7 @@ create time so a bogus subscription can't be persisted.
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -74,7 +75,8 @@ def test_accepts_valid_notification_sources():
 # ---------------------------------------------------------------------------
 from arbor.arbor import api as arbor_api  # noqa: E402
 
-ADMIN = "admin@example.com"      # System Manager + ACME structural_owner
+# The demo seed's admin (see demo/showcase/seed.py resolve_admin).
+ADMIN = os.environ.get("ARBOR_DEMO_ADMIN", "admin@example.com")  # System Manager + ACME structural_owner
 OWNER_NONADMIN = "pm@arbor.example"      # WIDE/ECOM structural_owner, NOT admin
 OTHER = "bob.demo@arbor.example"         # neither admin nor a sheet owner
 ADMIN_SHEET = "ACME"
